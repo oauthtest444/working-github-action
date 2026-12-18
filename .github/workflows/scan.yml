@@ -1,0 +1,201 @@
+name: GitHub Automation Scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      resume:
+        description: "Internal: preserve tested state and continue remaining urls.txt"
+        required: false
+        default: "false"
+        type: string
+      budget_seconds:
+        description: "Optional scan time budget in seconds (default 21300 = 5h55m; testing only)"
+        required: false
+        default: "21300"
+        type: string
+
+# Manual trigger only: editing/committing files never starts a scan.
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: github-automation-scan-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    env:
+      DH_PANEL_PORT: "8787"
+      DH_DEBUG_PORT: "9334"
+      MH_PANEL_PORT: "8788"
+      MH_CDP_PORT: "9335"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Restore cached Chrome package
+        id: chrome-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/chrome-deb
+          key: google-chrome-stable-deb-${{ runner.os }}-v1
+
+      - name: Install headless Chrome
+        run: |
+          set -euo pipefail
+          DEB="$HOME/.cache/chrome-deb/google-chrome-stable_current_amd64.deb"
+          mkdir -p "$(dirname "$DEB")"
+          if [ ! -s "$DEB" ]; then
+            echo "Downloading Chrome package..."
+            curl -fsSL -o "$DEB" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          else
+            echo "Using cached Chrome package."
+          fi
+          sudo apt-get update -qq
+          if ! sudo apt-get install -y "$DEB"; then
+            echo "Cached package failed; downloading a fresh copy..."
+            rm -f "$DEB"
+            curl -fsSL -o "$DEB" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get install -y "$DEB"
+          fi
+          google-chrome-stable --version
+
+      - name: Install scanner Node dependencies
+        run: |
+          set -euo pipefail
+          npm ci --prefix dom-hunter/app --no-audit --no-fund
+          npm install --prefix msg-hunter --no-audit --no-fund --no-package-lock
+
+      - name: Prepare run state
+        env:
+          RESUME: ${{ inputs.resume }}
+          BUDGET_SECONDS_INPUT: ${{ inputs.budget_seconds }}
+        run: |
+          set -euo pipefail
+          python3 tools/prepare_run.py
+
+      - name: Run DOM Hunter and MSG Hunter simultaneously
+        id: scan
+        timeout-minutes: 357
+        env:
+          DOM_HUNTER_WEBHOOK: ${{ secrets.DOM_HUNTER_WEBHOOK }}
+          MSG_HUNTER_WEBHOOK: ${{ secrets.MSG_HUNTER_WEBHOOK }}
+          DH_BROWSER_PATH: /usr/bin/google-chrome-stable
+          MH_BROWSER_PATH: /usr/bin/google-chrome-stable
+          DH_PROFILE_DIR: /tmp/dom-hunter-profile-${{ github.run_id }}-${{ github.run_attempt }}
+          MH_BROWSER_PROFILE: /tmp/msg-hunter-profile-${{ github.run_id }}-${{ github.run_attempt }}
+          DH_REPORT_DIR: ${{ github.workspace }}/dom-hunter/hunt-reports
+          SCAN_HEADERS_FILE: ${{ github.workspace }}/headers.txt
+          SCAN_RUN_DIR: ${{ github.workspace }}/state/run
+          SCAN_LOG_DIR: ${{ github.workspace }}/state/logs
+          SKIP_DOM_TESTED_FILE: ${{ github.workspace }}/state/dom-tested.txt
+          SKIP_MSG_TESTED_FILE: ${{ github.workspace }}/state/msg-tested.txt
+        run: |
+          set -uo pipefail
+          mkdir -p state/run state/logs
+          DOM_RC=0
+          MSG_RC=0
+
+          SKIP_TESTED_FILE="$SKIP_DOM_TESTED_FILE" \
+            bash test-dom-hunter.sh -f urls.txt > state/logs/dom-console.log 2>&1 &
+          DOM_PID=$!
+          SKIP_TESTED_FILE="$SKIP_MSG_TESTED_FILE" \
+            bash test-msg-hunter.sh -f urls.txt > state/logs/msg-console.log 2>&1 &
+          MSG_PID=$!
+
+          wait "$DOM_PID" || DOM_RC=$?
+          wait "$MSG_PID" || MSG_RC=$?
+
+          echo "DOM Hunter exit code: $DOM_RC"
+          echo "MSG Hunter exit code: $MSG_RC"
+          if [ -f state/logs/dom-console.log ]; then tail -n 3 state/logs/dom-console.log; fi
+          if [ -f state/logs/msg-console.log ]; then tail -n 3 state/logs/msg-console.log; fi
+
+          if [ "$DOM_RC" -ne 0 ] || [ "$MSG_RC" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Finalize reports and continuation state
+        if: always()
+        run: |
+          set -euo pipefail
+          python3 tools/finalize.py
+
+      - name: Commit updated reports and state
+        if: always()
+        run: |
+          set -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- urls.txt results.md confirmed-findings.md dom-hunter-route-results.md state
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "scan: update reports and remaining URLs [run ${{ github.run_number }}]"
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "$BRANCH" && git push origin "HEAD:$BRANCH"; then
+              echo "Committed and pushed scan results."
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep 3
+          done
+          echo "Error: failed to push scan results after 3 attempts." >&2
+          exit 1
+
+      - name: Upload scan artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-results-${{ github.run_number }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            state/run/dom-hunter.json
+            state/run/dom-hunter.md
+            state/run/dom-hunter.meta.json
+            state/run/dom-hunter-route-results.md
+            state/run/msg-hunter.json
+            state/run/msg-hunter.md
+            state/run/msg-hunter.meta.json
+            state/run/run-info.json
+            state/logs/*.log
+
+      - name: Schedule automatic continuation run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ ! -f state/.restart ]; then
+            echo "No continuation needed."
+            exit 0
+          fi
+          BUDGET_SECONDS="${RUN_BUDGET_SECONDS:-}"
+          if [ -z "$BUDGET_SECONDS" ] && [ -f state/run/run-info.json ]; then
+            BUDGET_SECONDS="$(python3 -c 'import json; print(json.load(open("state/run/run-info.json")).get("budgetSeconds", ""))' 2>/dev/null || true)"
+          fi
+          if [ -z "$BUDGET_SECONDS" ]; then
+            BUDGET_SECONDS="21300"
+          fi
+          rm -f state/.restart
+          gh workflow run scan.yml --repo "$GH_REPO" --ref "$BRANCH" \
+            -f resume=true -f budget_seconds="$BUDGET_SECONDS"
+          echo "Continuation workflow dispatched (resume=true, budget_seconds=$BUDGET_SECONDS)."

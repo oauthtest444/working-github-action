@@ -1,0 +1,20 @@
+{
+  "updatedAt": "2026-12-18T08:03:39Z",
+  "runId": "50224114753",
+  "runNumber": "9",
+  "resume": false,
+  "budgetSeconds": 21300,
+  "totalSubmittedThisRun": 623,
+  "successfullyTestedThisRun": 623,
+  "remainingUntested": 0,
+  "confirmedFindingsThisRun": 3,
+  "domConfirmedThisRun": 2,
+  "msgConfirmedThisRun": 1,
+  "domTestedCumulative": 623,
+  "msgTestedCumulative": 623,
+  "deadlineReached": false,
+  "continuationScheduled": false,
+  "failedOrErroredUrls": 0,
+  "invalidInputLines": 0,
+  "workflowStatus": "Completed \u2014 all submitted URLs were successfully tested"
+}

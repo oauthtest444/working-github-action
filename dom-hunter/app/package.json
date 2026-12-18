@@ -1,0 +1,13 @@
+{
+  "name": "dom-hunter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Security browser driver: runtime source/sink tracing, DOM XSS and CSPT detection",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

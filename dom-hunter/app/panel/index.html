@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOM Hunter</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a1017'/%3E%3Cpath d='M8 10l8 6-8 6M17 22h7' stroke='%2353c7ff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">DOM<span>Hunter</span></div>
+  <div id="status" class="status off">connecting…</div>
+  <label class="switch"><input id="autoScan" type="checkbox"> auto-scan</label>
+  <label class="switch"><input id="autoCanary" type="checkbox"> canary pass</label>
+  <div class="spacer"></div>
+  <div class="viewswitch" id="viewswitch">
+    <button data-view="live" class="active">Live</button>
+    <button data-view="results">Results</button>
+    <button data-view="database">Database</button>
+  </div>
+  <span id="reportDir" class="muted dir-chip"></span>
+  <button id="openReports" class="ghost">open reports</button>
+</header>
+
+<main>
+  <aside class="pages">
+    <section class="side-sec tabs-sec">
+      <h3><span>Tabs</span><span id="pageCount" class="side-count"></span></h3>
+      <div id="pageList"></div>
+    </section>
+
+    <section class="side-sec reports-sec">
+      <h3><span>Reports</span><button id="repRefresh" class="mini ghost" title="refresh report tree">refresh</button></h3>
+      <div class="rep-head">
+        <span id="repRootLabel" class="rep-root">reports</span>
+      </div>
+      <div id="sideReports" class="side-tree"></div>
+    </section>
+  </aside>
+
+  <section class="view">
+    <div id="pageHead" class="page-head">
+      <div class="page-title">No tab attached yet</div>
+      <div class="page-url muted">Browse in DOM Hunter Brave and routes attach automatically.</div>
+    </div>
+    <div class="toolbar">
+      <button id="rescan" class="ghost">↻ rescan</button>
+      <button id="canary" class="ghost">canary now</button>
+      <div class="spacer"></div>
+      <button id="blockOrigin" class="danger-ghost">block this origin</button>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="sources" class="active">Sources <span class="n" id="n-sources">0</span></button>
+      <button data-tab="flows">Flows <span class="n" id="n-flows">0</span></button>
+      <button data-tab="cspt">CSPT <span class="n" id="n-cspt">0</span></button>
+      <button data-tab="listeners">Listeners <span class="n" id="n-listeners">0</span></button>
+      <button data-tab="messages">Messages <span class="n" id="n-messages">0</span></button>
+    </nav>
+    <div id="tabBody" class="tab-body"></div>
+
+    <div id="resultsView" class="results-view">
+      <div class="results-top">
+        <div class="subtabs" id="resultsTabs">
+          <button data-rsub="routes" class="active">By route</button>
+          <button data-rsub="origins">By origin</button>
+        </div>
+        <span id="resultsInfo" class="results-info"></span>
+        <label class="search-box results-search"><span>⌕</span><input id="rq" placeholder="filter routes, origins, findings…" autocomplete="off"></label>
+      </div>
+      <div id="rsub-routes" class="results-pane"></div>
+      <div id="rsub-origins" class="results-pane" style="display:none"></div>
+    </div>
+
+    <div id="reportView" class="report-view">
+      <div class="report-top">
+        <button id="repBack" class="ghost rep-back" title="back">←</button>
+        <div id="repCrumb" class="rep-crumb"></div>
+        <div id="repTools" class="rep-actions"></div>
+      </div>
+      <div id="repBody" class="report-scroll"></div>
+    </div>
+
+    <div id="dbView" class="db-view">
+      <section class="db-hero">
+        <div class="db-hero-copy">
+          <div class="db-eyebrow">Persistent vault · SQLite</div>
+          <h1>Confirmed findings</h1>
+          <p>Every confirmed DOM XSS flow and CSPT observation is stored once in SQLite and kept across restarts. Live scanner findings and saved Markdown reports sync into the vault automatically.</p>
+        </div>
+        <div class="db-hero-actions">
+          <span id="dbSyncPill" class="db-pill ok">live sync</span>
+          <span id="dbPathPill" class="db-pill muted">SQLite…</span>
+          <button id="dbExport" class="ghost">Export JSON</button>
+          <button id="dbRefresh" class="ghost">Refresh</button>
+        </div>
+      </section>
+      <div class="db-stats" id="dbStats"></div>
+      <div class="db-toolbar">
+        <label class="db-search"><span>⌕</span><input id="dbQ" placeholder="Search route, finding ID, source, sink, host…" autocomplete="off"></label>
+        <select id="dbHost" class="db-select" title="host"><option value="">All hosts</option></select>
+        <select id="dbType" class="db-select" title="finding type">
+          <option value="">All types</option>
+          <option value="xss">DOM XSS</option>
+          <option value="cspt">CSPT</option>
+        </select>
+        <span id="dbInfo" class="db-info"></span>
+      </div>
+      <div id="dbList" class="db-list"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div id="summary" class="summary"></div>
+    <h3>Findings <span id="findingCount" class="muted"></span></h3>
+    <div id="findings" class="findings"></div>
+    <h3>Blocked origins</h3>
+    <form id="blockForm" class="row">
+      <input id="blockInput" placeholder="https://example.com or *.example.com">
+      <button type="submit">add</button>
+    </form>
+    <div id="blockList"></div>
+    <div class="hint">Blocked origins are excluded from scanning. Browsing still works.</div>
+
+    <h3 class="side-h3"><span>Blocked parameters <span id="blockedParamCount" class="muted"></span></span><button id="blockedParamClearAll" type="button" class="mini danger-ghost" title="delete all blocked parameters">delete all</button></h3>
+    <form id="blockedParamForm" class="row">
+      <select id="blockedParamOrigin" title="origin"></select>
+      <input id="blockedParamInput" placeholder="param name">
+      <button type="submit">add</button>
+    </form>
+    <div id="blockedParamList"></div>
+    <div class="hint">Blocked parameters are not canaried, scanned, or traced on that origin.</div>
+  </aside>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

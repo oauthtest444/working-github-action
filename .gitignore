@@ -1,0 +1,23 @@
+node_modules/
+__pycache__/
+*.tmp
+*.tmp-*
+
+# Transient runtime state (committed state files are dom-tested.txt,
+# msg-tested.txt and progress.json)
+state/run/
+state/logs/
+state/.restart
+
+# Scanner-generated local data/reports
+dom-hunter/hunt-reports/
+dom-hunter/logs/
+dom-hunter/data/
+dom-hunter/profile/
+dom-hunter/profile-*/
+
+msg-hunter/data/
+msg-hunter/results/
+msg-hunter/reports/
+msg-hunter/labs/
+msg-hunter/profile/

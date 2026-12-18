@@ -1,0 +1,2388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>msg-hunter</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1016'/%3E%3Crect x='6' y='9' width='20' height='14' rx='3' stroke='%2353c7ff' stroke-width='2.5' fill='none'/%3E%3Cpath d='M7 12l9 6 9-6' stroke='%2353c7ff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0a0f15; --panel: #101822; --panel2: #15202c; --panel3: #1b2837;
+    --line: #1f2c3a; --line2: #2c3e52; --text: #dce7f3; --muted: #7f93a8;
+    --accent: #53c7ff; --accent2: #8bdcff;
+    --ok: #46e0a0; --warn: #ffbe62; --bad: #ff7373;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --side-w: 296px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #24344a; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #31465f; background-clip: content-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 0 14px; height: 52px; background: var(--panel); border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+  .brand { font-weight: 700; letter-spacing: .4px; font-size: 14px; white-space: nowrap; }
+  .brand span { color: var(--accent); }
+  .status { padding: 3px 10px; border-radius: 20px; font-size: 11px; border: 1px solid var(--line); white-space: nowrap; }
+  .status.on { color: var(--ok); border-color: #245c45; background: #10261d; }
+  .status.off { color: var(--bad); border-color: #5c2424; background: #2a1414; }
+  .status.warn { color: var(--warn); border-color: #5c4a24; background: #2a2214; }
+  .spacer { flex: 1; }
+  .muted { color: var(--muted); font-size: 11px; }
+
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); padding: 5px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; font-family: inherit; transition: border-color .12s, background .12s, color .12s; white-space: nowrap; }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+  button.ghost { background: transparent; }
+  button.primary { background: #0d2a3a; border-color: #2a5a74; color: var(--accent2); }
+  button.primary:hover { border-color: var(--accent); background: #103446; }
+  button.danger-ghost { background: transparent; border-color: #4a2525; color: #ff9c9c; }
+  button.danger-ghost:hover { border-color: var(--bad); }
+  .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
+  .switch input { accent-color: var(--accent); }
+
+  .viewswitch { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; }
+  .viewswitch button { background: transparent; border: none; padding: 4px 13px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .viewswitch button:hover { color: var(--text); }
+  .viewswitch button.active { background: var(--panel3); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line2); }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  aside.side { width: var(--side-w); flex: 0 0 auto; border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; display: flex; flex-direction: column; }
+  .side-sec { padding: 11px 10px 7px; border-bottom: 1px solid var(--line); }
+  .side-sec h3 { margin: 0 0 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .side-item { padding: 7px 8px; border: 1px solid transparent; border-radius: 7px; cursor: pointer; margin-bottom: 3px; position: relative; transition: background .12s, border-color .12s; }
+  .side-item:hover { background: var(--panel2); }
+  .side-item.sel { background: var(--panel3); border-color: var(--line2); }
+  .side-item .t { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 40px; }
+  .side-item .u { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; padding-right: 40px; }
+  .side-item .cnt { position: absolute; right: 7px; top: 8px; min-width: 20px; text-align: center; font-size: 10px; padding: 1px 5px; border-radius: 10px; background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .side-item .cnt.hot { background: #2a1414; color: var(--bad); border-color: #5c2424; font-weight: 700; }
+  .side-item .live { position: absolute; left: 1px; top: 13px; width: 3px; height: 14px; border-radius: 2px; background: transparent; }
+  .side-item .live.on { background: var(--ok); }
+  .side-links button { display: block; width: 100%; text-align: left; margin-bottom: 4px; background: transparent; }
+  .side-links button:hover { background: var(--panel2); }
+  .side-note { padding: 10px 12px; color: var(--muted); font-size: 10.5px; line-height: 1.55; }
+
+  section.view { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .page-head { padding: 11px 16px 9px; border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
+  .page-head .title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-head .url { color: var(--muted); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .page-head .meta { margin-top: 7px; display: flex; gap: 7px; flex-wrap: wrap; font-size: 11px; color: var(--muted); align-items: center; }
+  .page-head .meta .m { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); }
+  .page-head .meta .m b { color: var(--text); font-weight: 600; }
+  .page-head .meta .m.ok b { color: var(--ok); }
+  .page-head .meta .m.warn b { color: var(--warn); }
+  .page-head .meta .m.live { border-color: #245c45; background: #10261d; }
+  .page-head .meta .m.live b { color: var(--ok); }
+  .page-head .meta .m.off { border-color: #5c2424; background: #2a1414; }
+
+  .toolbar { display: flex; gap: 7px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); flex: 0 0 auto; flex-wrap: wrap; }
+  .toolbar input.q { background: var(--panel2); border: 1px solid var(--line); color: var(--text); padding: 5px 10px; border-radius: 6px; font: inherit; font-size: 12px; min-width: 170px; margin-left: auto; }
+  .toolbar input.q:focus { outline: none; border-color: var(--accent); }
+  .scope { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); padding: 3px 8px; border-radius: 999px; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scope b { color: var(--text); font-weight: 600; }
+
+  nav.tabs { display: flex; gap: 2px; padding: 6px 12px 0; border-bottom: 1px solid var(--line); flex: 0 0 auto; overflow-x: auto; overflow-y: hidden; }
+  nav.tabs::-webkit-scrollbar { height: 0; }
+  nav.tabs button { background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 6px 11px 8px; font-size: 12px; }
+  nav.tabs button:hover { color: var(--text); border-color: transparent; }
+  nav.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  nav.tabs button .n { color: var(--muted); font-size: 10px; margin-left: 3px; padding: 0 5px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); }
+  nav.tabs button .n.hot { color: var(--bad); border-color: #5c2424; background: #2a1414; font-weight: 700; }
+  .tab-body { flex: 1; overflow: auto; padding: 14px 16px 28px; }
+
+  .banner { margin-bottom: 12px; padding: 9px 12px; border: 1px solid #5c4a24; background: #2a2214; color: var(--warn); border-radius: 7px; font-size: 12px; line-height: 1.55; }
+  .banner.info { border-color: #24536a; background: #10242e; color: var(--accent2); }
+  .banner code { background: #1a1408; padding: 1px 5px; border-radius: 4px; font-family: var(--mono); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 0 rgba(255,255,255,.02); }
+  .card .hd { padding: 8px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: linear-gradient(180deg, rgba(255,255,255,.02), transparent); }
+  .card .hd b { font-weight: 600; }
+  .card .hd .grow { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; background: var(--panel2); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(83,199,255,.045); }
+  td.mono, .mono { font-family: var(--mono); font-size: 11.5px; }
+  code.v { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+  .ell { display: inline-block; max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; cursor: pointer; }
+  .ell.open { white-space: normal; max-width: none; word-break: break-all; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid; white-space: nowrap; letter-spacing: .02em; }
+  .b-ok, .b-TP, .b-TN, .b-strong { color: var(--ok); border-color: #245c45; background: #10261d; }
+  .b-bad, .b-FP, .b-none { color: var(--bad); border-color: #5c2424; background: #2a1414; }
+  .b-warn, .b-FN, .b-weak, .b-medium { color: var(--warn); border-color: #5c4a24; background: #2a2214; }
+  .empty { padding: 38px 20px; text-align: center; color: var(--muted); line-height: 1.75; }
+  .empty b { color: var(--text); }
+  .empty code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; font-family: var(--mono); font-size: 11.5px; }
+  .flow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .flow .arrow { color: var(--muted); }
+  .hint { color: var(--muted); font-size: 10.5px; margin-top: 3px; font-family: var(--mono); }
+  details summary { cursor: pointer; color: var(--accent); font-size: 11.5px; }
+  details summary:hover { color: var(--accent2); }
+  pre.raw { margin: 0; padding: 10px 12px; overflow: auto; font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; background: #0c131b; border-radius: 6px; border: 1px solid var(--line); max-height: 320px; }
+
+  .row-actions { display: flex; gap: 5px; justify-content: flex-end; flex-wrap: nowrap; }
+  .btn-sm { padding: 3px 8px; font-size: 11px; border-radius: 5px; }
+  .actcell { text-align: right; white-space: nowrap; }
+  table.findtable { table-layout: fixed; }
+  table.findtable td, table.findtable th { word-break: break-word; }
+  table.findtable th:nth-child(1) { width: 104px; }
+  table.findtable th:nth-child(2) { width: 98px; }
+  table.findtable th:nth-child(4) { width: 74px; }
+  table.findtable th:nth-child(5) { width: 128px; }
+  table.findtable th:nth-child(6) { width: 172px; }
+  table.findtable td .ell { max-width: 100%; }
+  table.findtable td.actcell { overflow: hidden; }
+  table.findtable .row-actions { justify-content: flex-end; }
+  .frow.confirmed td:first-child { box-shadow: inset 2px 0 var(--ok); }
+  .frow.signal td:first-child { box-shadow: inset 2px 0 #30465e; }
+  .fextra td { background: #0c141d; padding: 10px 14px; }
+  .fxgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; }
+  .fxgrid .wide { grid-column: 1 / -1; }
+  .fxgrid .lbl { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 2px; }
+
+  .repcard { border-left: 3px solid var(--ok); }
+  .repcard.focus { animation: repflash 1.8s ease-out; }
+  @keyframes repflash {
+    0% { box-shadow: 0 0 0 2px var(--accent), 0 0 26px rgba(83,199,255,.35); }
+    100% { box-shadow: 0 0 0 0 rgba(83,199,255,0); }
+  }
+  .repbody { padding: 12px 14px 14px; }
+  .kv { display: flex; gap: 8px; margin: 4px 0; font-size: 11.5px; color: var(--muted); align-items: baseline; }
+  .kv > span { min-width: 88px; flex: 0 0 auto; }
+  .kv > b, .kv > code { color: var(--text); }
+  .repbody ol { margin: 6px 0 12px 18px; line-height: 1.7; color: #c3d2e2; font-size: 12px; }
+  .codebox { border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: #0c131b; }
+  .codebox .codehead { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--line); font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; background: var(--panel2); }
+  .codebox pre { margin: 0; padding: 10px 12px; overflow: auto; font-family: var(--mono); font-size: 11px; white-space: pre-wrap; word-break: break-word; max-height: 360px; }
+
+  .report-view .report-top { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
+  .report-top .crumb { font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .reportwrap { padding: 6px 20px 30px; overflow: auto; flex: 1; min-height: 0; }
+  .reportwrap h1, .reportwrap h2, .reportwrap h3, .reportwrap h4 { border-bottom: 1px solid var(--line); padding-bottom: 4px; margin: 18px 0 8px; }
+  .reportwrap h1 { font-size: 18px; } .reportwrap h2 { font-size: 15px; } .reportwrap h3 { font-size: 13px; }
+  .reportwrap table { margin: 8px 0; border: 1px solid var(--line); }
+  .reportwrap ul { margin: 6px 0; padding-left: 22px; }
+  .reportwrap p { margin: 8px 0; font-family: var(--mono); font-size: 12px; }
+  .reportwrap code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); }
+  .reportwrap pre { background: var(--panel2); padding: 10px; border-radius: 6px; overflow: auto; }
+
+  .rtree details { margin: 1px 0; }
+  .rtree summary { display: flex; align-items: center; gap: 6px; padding: 4px 5px; border-radius: 5px; color: var(--text); font-size: 11.5px; list-style: none; cursor: pointer; }
+  .rtree summary::-webkit-details-marker { display: none; }
+  .rtree summary:hover { background: var(--panel2); }
+  .rtree .hname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rtree .rfile { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 18px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .rtree .rfile:hover { background: var(--panel2); color: var(--text); }
+  .rtree .rfile.sel { background: var(--panel3); color: var(--text); border: 1px solid var(--line2); }
+  .rtree .rlabel { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rtree .count { min-width: 18px; text-align: center; font-size: 10px; padding: 0 5px; border-radius: 9px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+  .rtree .count.ok { color: var(--ok); border-color: #245c45; background: #10261d; font-weight: 700; }
+  .rtree .count.part { color: var(--warn); border-color: #5c4624; background: #261f10; font-weight: 700; }
+  .rtree .rtree-sec { margin: 10px 4px 3px; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .rtree .rfile.lab { padding-left: 6px; }
+  .rtree .empty-tree { padding: 10px 4px; color: var(--muted); font-size: 11px; }
+  .rep-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .btnlink { background: var(--panel2); border: 1px solid var(--line); color: var(--text); padding: 5px 11px; border-radius: 6px; font-size: 12px; text-decoration: none; }
+  .btnlink:hover { border-color: var(--accent); }
+  .rep-edit textarea { width: 100%; min-height: 60vh; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-family: var(--mono); font-size: 12px; }
+  .hidden { display: none !important; }
+
+  .results-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .results-top { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); flex: 0 0 auto; }
+  .subtabs { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; gap: 2px; }
+  .subtabs button { background: transparent; border: none; padding: 5px 13px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .subtabs button:hover { color: var(--text); }
+  .subtabs button.active { background: var(--panel3); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line2); }
+  .results-top input.q { background: var(--panel2); border: 1px solid var(--line); color: var(--text); padding: 5px 10px; border-radius: 6px; font: inherit; font-size: 12px; min-width: 240px; margin-left: auto; }
+  .results-top input.q:focus { outline: none; border-color: var(--accent); }
+  .origins-pane { flex: 1; overflow: auto; padding: 14px 16px 28px; }
+  .results-grid { flex: 1; display: flex; min-height: 0; }
+  .origin-card { border-left: 3px solid var(--accent); }
+  .origin-card .hd .mono { font-size: 13px; }
+  .res-stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+  .stat { background: linear-gradient(180deg, var(--panel2), var(--panel)); border: 1px solid var(--line); border-radius: 9px; padding: 8px 14px; min-width: 112px; box-shadow: inset 0 1px 0 rgba(255,255,255,.03); }
+  .stat b { display: block; font-size: 19px; line-height: 1.15; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .stat.accent b { color: var(--accent); }
+  .stat.ok b { color: var(--ok); }
+  .route-card { border-left: 3px solid var(--accent); }
+  .route-card .hd { display: flex; align-items: center; gap: 8px; padding: 9px 12px; flex-wrap: wrap;
+    background: linear-gradient(180deg, #16222f, #121b26); border-bottom: 1px solid var(--line); }
+  .route-card .hd .rpath { font-family: var(--mono); font-size: 12px; color: var(--text); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-card .hd .host { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .route-card .hd .grow { flex: 1; }
+  .orig-chip { font-family: var(--mono); font-size: 10.5px; color: var(--accent2); background: #0d1a24; border: 1px solid #1d3a4c; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+  .actbar { display: inline-flex; gap: 5px; align-items: center; }
+  .actbar button { white-space: nowrap; }
+  .route-group { border-top: 1px solid var(--line); }
+  .route-group:first-of-type { border-top: none; }
+  .route-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #0d1520; }
+  .route-head .rlabel { font-family: var(--mono); font-size: 11.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-head .muted { margin-left: auto; }
+  .route-head .actbar { margin-left: 8px; }
+  .route-group-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #0d1520; border-top: 1px solid var(--line); }
+  .route-group-head .rlabel { font-family: var(--mono); font-size: 11.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .route-group-head .muted { margin-left: auto; }
+  .route-group-head .actbar { margin-left: 8px; }
+  .origin-card > .hd { position: relative; }
+  .origin-card > .hd .grow { flex: 1; }
+  .route-card table.findtable th:nth-child(1) { width: 132px; }
+  .route-card table.findtable th:nth-child(2) { width: 116px; }
+  .route-card table.findtable th:nth-child(4) { width: 158px; }
+  table.findtable.origin-table th:nth-child(5) { width: 118px; }
+  .origin-card table.findtable th:nth-child(2) { width: 116px; }
+  .origin-card table.findtable th:nth-child(4) { width: 158px; }
+  .tree-pane { width: 320px; flex: 0 0 auto; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .pane-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .pane-head .muted { margin-left: auto; }
+  .tree-pane .rtree { overflow: auto; padding: 8px; flex: 1; }
+  .preview-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+
+  #toast { position: fixed; right: 18px; bottom: 18px; z-index: 50; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast { padding: 9px 14px; border-radius: 8px; background: #10261d; border: 1px solid #245c45; color: var(--ok); font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4); opacity: 0; transform: translateY(6px); transition: opacity .18s, transform .18s; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.bad { background: #2a1414; border-color: #5c2424; color: #ff9c9c; }
+
+  @media (max-width: 1100px) {
+    :root { --side-w: 250px; }
+    .tree-pane { width: 270px; }
+    .ell { max-width: 220px; }
+  }
+</style>
+<style>
+  /* ---------------------------------------------------------------------
+   * v2 polish + persistent finding vault
+   * ------------------------------------------------------------------- */
+  :root {
+    --accent3: #a78bfa;
+    --glass: rgba(12, 19, 28, .76);
+    --shadow: 0 18px 50px rgba(0, 0, 0, .34);
+  }
+  body {
+    background:
+      radial-gradient(900px 520px at 88% -12%, rgba(83, 199, 255, .09), transparent 62%),
+      radial-gradient(760px 460px at 2% 112%, rgba(167, 139, 250, .075), transparent 64%),
+      var(--bg);
+  }
+  header {
+    height: 56px;
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    position: relative;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent3), transparent);
+    opacity: .6;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
+    letter-spacing: .2px;
+  }
+  .brand::before {
+    content: 'M';
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    color: #07111a;
+    font-size: 15px;
+    font-weight: 800;
+    box-shadow: 0 0 20px rgba(83, 199, 255, .32);
+  }
+  .status.on {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status.on::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 3px rgba(70, 224, 160, .12);
+    animation: mh-pulse 2.1s ease-out infinite;
+  }
+  @keyframes mh-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(70, 224, 160, .38); }
+    70% { box-shadow: 0 0 0 7px rgba(70, 224, 160, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(70, 224, 160, 0); }
+  }
+  .viewswitch {
+    border-radius: 9px;
+    background: rgba(21, 32, 44, .72);
+  }
+  .viewswitch button {
+    padding: 5px 14px;
+    border-radius: 7px;
+  }
+  .viewswitch button.active {
+    background: linear-gradient(180deg, #1d3142, #172432);
+    color: var(--accent2);
+    box-shadow: inset 0 0 0 1px #2a4b60, 0 3px 12px rgba(0, 0, 0, .25);
+  }
+  button {
+    border-radius: 7px;
+    transition: border-color .14s, background .14s, color .14s, transform .14s, box-shadow .14s;
+  }
+  button:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(0, 0, 0, .18); }
+  button:active { transform: translateY(0); }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+    outline: 2px solid rgba(83, 199, 255, .55);
+    outline-offset: 1px;
+  }
+  aside.side { width: var(--side-w); background: linear-gradient(180deg, #0f1822, #0b121a 70%); }
+  .side-item.sel {
+    background: linear-gradient(90deg, rgba(83, 199, 255, .12), rgba(83, 199, 255, .02));
+    border-color: var(--line2);
+    box-shadow: inset 2px 0 var(--accent);
+  }
+  .side-sec h3 { letter-spacing: .11em; }
+  .card { border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .16); }
+  th { backdrop-filter: blur(6px); }
+  tbody tr { transition: background .12s; }
+  .empty { letter-spacing: .1px; }
+
+  /* vault */
+  .db-view {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 20px 22px 42px;
+  }
+  .db-hero {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 25px 27px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background:
+      radial-gradient(520px 230px at 12% -10%, rgba(83, 199, 255, .18), transparent 64%),
+      radial-gradient(430px 220px at 92% 115%, rgba(167, 139, 250, .16), transparent 66%),
+      linear-gradient(145deg, #142130, #0c141d 72%);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .db-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .026) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .026) 1px, transparent 1px);
+    background-size: 27px 27px;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent 82%);
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, .85), transparent 82%);
+    pointer-events: none;
+  }
+  .db-hero > * { position: relative; z-index: 1; }
+  .db-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 9px;
+  }
+  .db-eyebrow::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+  }
+  .db-hero h1 {
+    margin: 0;
+    font-size: 27px;
+    line-height: 1.08;
+    letter-spacing: -.5px;
+    background: linear-gradient(100deg, #f0f8ff 10%, #9dd8f5 55%, #c3b5ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .db-hero p {
+    margin: 9px 0 0;
+    max-width: 640px;
+    color: #93a8bc;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  .db-hero-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .db-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(10, 17, 25, .55);
+    color: var(--muted);
+    font-size: 10.5px;
+    letter-spacing: .04em;
+    white-space: nowrap;
+  }
+  .db-pill::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .8;
+  }
+  .db-pill.ok { color: var(--ok); border-color: #245c45; background: rgba(16, 38, 29, .72); }
+  .db-pill.warn { color: var(--warn); border-color: #5c4a24; background: rgba(42, 34, 20, .72); }
+  .db-pill.bad { color: var(--bad); border-color: #5c2424; background: rgba(42, 20, 20, .72); }
+  .db-pill.muted { color: var(--muted); }
+  .db-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 14px 0;
+  }
+  .db-stat {
+    position: relative;
+    padding: 13px 16px 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(23, 36, 50, .82), rgba(13, 21, 30, .92));
+    overflow: hidden;
+  }
+  .db-stat::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent 75%);
+    opacity: .7;
+  }
+  .db-stat.green::before { background: linear-gradient(90deg, var(--ok), transparent 75%); }
+  .db-stat.violet::before { background: linear-gradient(90deg, var(--accent3), transparent 75%); }
+  .db-stat.amber::before { background: linear-gradient(90deg, var(--warn), transparent 75%); }
+  .db-stat b {
+    display: block;
+    font-size: 27px;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.5px;
+  }
+  .db-stat span {
+    display: block;
+    margin-top: 5px;
+    font-size: 9.5px;
+    letter-spacing: .11em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .db-stat i {
+    display: block;
+    margin-top: 7px;
+    font-style: normal;
+    font-size: 10px;
+    color: #7f93a8;
+  }
+  .db-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin: 2px 0 13px;
+  }
+  .db-search {
+    flex: 1 1 330px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--panel);
+    min-width: 210px;
+  }
+  .db-search span { color: var(--muted); font-size: 15px; line-height: 1; }
+  .db-search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    padding: 9px 0;
+    font: inherit;
+    font-size: 12.5px;
+  }
+  .db-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(83, 199, 255, .08); }
+  .db-select {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 12px;
+    min-width: 126px;
+  }
+  .db-info { color: var(--muted); font-size: 11px; margin-left: auto; white-space: nowrap; }
+  .db-list { display: flex; flex-direction: column; gap: 8px; }
+  .db-row {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(21, 32, 44, .82), rgba(12, 20, 29, .94));
+    overflow: hidden;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .db-row:hover { border-color: #2d4357; }
+  .db-row.open { border-color: #2f4d66; box-shadow: 0 0 0 1px rgba(83, 199, 255, .10), 0 18px 38px rgba(0, 0, 0, .18); }
+  .db-row-main {
+    display: grid;
+    grid-template-columns: 74px minmax(190px, 1.55fr) minmax(190px, 1.25fr) 150px auto;
+    gap: 13px;
+    align-items: center;
+    padding: 11px 14px;
+  }
+  .db-id { font-family: var(--mono); font-size: 11px; color: var(--accent); white-space: nowrap; }
+  .db-route { min-width: 0; }
+  .db-host { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .db-path {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .db-flow { min-width: 0; }
+  .db-flow .pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .db-flow code {
+    display: inline-block;
+    max-width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    background: #101b26;
+    border: 1px solid #1d2c3b;
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: #b9d5e8;
+  }
+  .db-flow .arrow { color: var(--muted); flex: 0 0 auto; }
+  .db-flow .sub { margin-top: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .db-meta { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: flex-start; }
+  .db-actions { display: flex; gap: 5px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .db-actions a.btn-sm { text-decoration: none; display: inline-flex; align-items: center; }
+  .db-actions .btn-sm { padding: 3px 8px; font-size: 10.5px; }
+  .db-detail {
+    display: grid;
+    gap: 11px;
+    padding: 14px 16px 16px;
+    border-top: 1px solid var(--line);
+    background:
+      radial-gradient(420px 180px at 6% 0%, rgba(83, 199, 255, .055), transparent 66%),
+      #0a1119;
+  }
+  .db-detail .lbl {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 9.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .db-url {
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.55;
+    word-break: break-all;
+    color: #bcd6e8;
+    background: #0d1620;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .db-code {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0b131c;
+  }
+  .db-code .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 7px 4px 11px;
+    border-bottom: 1px solid var(--line);
+    background: #101a25;
+    font-size: 9.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .db-code pre {
+    margin: 0;
+    padding: 10px 12px;
+    max-height: 330px;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #c9dcec;
+  }
+  .db-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; }
+  .db-deet { font-size: 11px; color: var(--muted); }
+  .db-deet b { color: var(--text); font-weight: 500; word-break: break-word; }
+  .db-empty {
+    padding: 52px 20px;
+    text-align: center;
+    border: 1px dashed #26384a;
+    border-radius: 14px;
+    color: var(--muted);
+    line-height: 1.8;
+    background: rgba(12, 19, 28, .42);
+  }
+  .db-empty b { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
+
+  @media (max-width: 1260px) {
+    .db-row-main { grid-template-columns: 68px minmax(170px, 1.4fr) minmax(170px, 1.1fr) 130px; }
+    .db-actions { grid-column: 1 / -1; justify-content: flex-start; padding-top: 2px; }
+    .db-meta { justify-content: flex-start; }
+  }
+  @media (max-width: 980px) {
+    :root { --side-w: 240px; }
+    .db-hero { flex-direction: column; align-items: flex-start; }
+    .db-hero-actions { justify-content: flex-start; }
+    .db-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .db-row-main { grid-template-columns: 1fr; gap: 7px; }
+    .db-actions { grid-column: auto; }
+    .db-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .db-info { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">msg<span>Hunter</span></div>
+  <div id="status" class="status off">connecting…</div>
+  <label class="switch"><input id="auto" type="checkbox" checked> auto-refresh</label>
+  <div class="spacer"></div>
+  <div class="viewswitch" id="viewswitch">
+    <button data-view="live" class="active">Live</button>
+    <button data-view="results">Results</button>
+    <button data-view="database">Database</button>
+  </div>
+  <span id="cdpInfo" class="muted"></span>
+  <button id="refresh" class="ghost" title="refresh now">↻</button>
+</header>
+
+<main>
+  <aside class="side">
+    <section class="side-sec">
+      <h3>Tabs <span id="tabCount" class="muted"></span></h3>
+      <div id="tabList"></div>
+    </section>
+    <section class="side-sec side-links">
+      <h3>Tests &amp; reports</h3>
+      <button data-open="tests:controlled">Controlled tests</button>
+      <button data-open="tests:minified">Minified eval</button>
+      <button data-open="lab:real-report.md">25 hard labs</button>
+      <button data-open="lab:report.md">19-scenario labs</button>
+      <button data-open="report:report.md">report.md</button>
+      <button data-open="report:minified-report.md">minified-report.md</button>
+    </section>
+    <div class="side-note">Tabs are routes. Select one to scope findings, signals, listeners and messages to that route. <b>Results</b> opens generated reports.</div>
+  </aside>
+
+  <section class="view">
+    <div id="liveView" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div id="pageHead" class="page-head">
+        <div class="title">No tab attached yet</div>
+        <div class="url">Browse in Brave/Chrome with CDP on port 9335 — visited pages attach automatically.</div>
+      </div>
+      <div class="toolbar">
+        <button id="reloadTab" class="ghost">reload tab</button>
+        <button id="probeTab" class="ghost">send probes</button>
+        <button id="clearTab" class="danger-ghost">clear findings</button>
+        <span id="scopeChip" class="scope" title=""></span>
+        <input id="q" class="q" placeholder="filter rows…">
+      </div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="findings" class="active">Findings <span class="n" id="n-findings">0</span></button>
+        <button data-tab="signals">Signals <span class="n" id="n-signals">0</span></button>
+        <button data-tab="report">Report <span class="n" id="n-report">0</span></button>
+        <button data-tab="listeners">Listeners <span class="n" id="n-listeners">0</span></button>
+        <button data-tab="messages">Messages <span class="n" id="n-messages">0</span></button>
+        <button data-tab="guarded">Guarded <span class="n" id="n-guarded">0</span></button>
+        <button data-tab="requests">Requests <span class="n" id="n-requests">0</span></button>
+        <button data-tab="errors">Errors <span class="n" id="n-errors">0</span></button>
+      </nav>
+      <div id="tabBody" class="tab-body"></div>
+    </div>
+
+    <div id="resultsView" class="results-view" style="display:none">
+      <div class="results-top">
+        <div class="subtabs" id="resultsTabs">
+          <button data-rsub="routes" class="active">By route</button>
+          <button data-rsub="origins">By origin</button>
+          <button data-rsub="reports">Reports</button>
+        </div>
+        <span id="originsInfo" class="muted"></span>
+        <input id="rq" class="q" placeholder="filter routes, origins, findings…">
+      </div>
+      <div id="rsub-routes" class="origins-pane"></div>
+      <div id="rsub-origins" class="origins-pane" style="display:none"></div>
+      <div id="rsub-reports" class="results-grid" style="display:none">
+        <div class="tree-pane">
+          <div class="pane-head"><b>Reports</b><span id="resCount" class="muted"></span><button id="reloadResults" class="ghost btn-sm">refresh</button></div>
+          <div id="resultTree" class="rtree"><div class="empty-tree">loading…</div></div>
+        </div>
+        <div class="preview-pane">
+          <div class="report-top">
+            <div id="resCrumb" class="crumb">Select a report</div>
+            <span id="repActions" class="rep-actions"></span>
+          </div>
+          <div id="resultBody" class="reportwrap"><div class="empty">Select a report from the tree on the left.<br>Confirmed live flows are written to <code>reports/&lt;host&gt;/</code> automatically.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="otherView" class="report-view" style="display:none;flex:1;min-height:0">
+      <div class="report-top">
+        <button id="backBtn" class="ghost" title="back to results">←</button>
+        <div id="otherCrumb" class="crumb"></div>
+        <span id="otherActions" class="rep-actions"></span>
+      </div>
+      <div id="otherBody" class="reportwrap"></div>
+    </div>
+
+    <div id="dbView" class="db-view" style="display:none">
+      <section class="db-hero">
+        <div>
+          <div class="db-eyebrow">Persistent vault · SQLite</div>
+          <h1>Confirmed findings</h1>
+          <p>Every confirmed message flow is stored once and kept across restarts. Discord receives only the full URL and the payload — no IDs, types or extra metadata.</p>
+        </div>
+        <div class="db-hero-actions">
+          <span id="dbDiscordPill" class="db-pill muted">Discord…</span>
+          <span id="dbPathPill" class="db-pill muted">database…</span>
+          <button id="dbExport" class="ghost">Export JSON</button>
+          <button id="dbRefresh" class="ghost">Refresh</button>
+        </div>
+      </section>
+      <div class="db-stats" id="dbStats"></div>
+      <div class="db-toolbar">
+        <label class="db-search"><span>⌕</span><input id="dbQ" placeholder="Search route, payload, source, sink, host…" autocomplete="off"></label>
+        <select id="dbHost" class="db-select" title="host"></select>
+        <select id="dbStatus" class="db-select" title="notification status">
+          <option value="">All status</option>
+          <option value="pending">Pending</option>
+          <option value="sent">Sent</option>
+          <option value="failed">Failed</option>
+        </select>
+        <span id="dbInfo" class="db-info"></span>
+      </div>
+      <div id="dbList" class="db-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+var LIVE = null, DATA = null;
+var SEL = null, TAB = 'findings', FILTER = '';
+var RTREE = null, RSEL = '', RTEXT = '', REDIT = false, RLOAD = false;
+var VIEW = { kind: 'live' };
+var RSUB = 'routes', RQFILTER = '';
+var reportCache = {};
+var EXPANDED = {};
+var OPENK = {};
+var FOCUS_FID = '';
+var SIG = { side: '', head: '', body: '', tree: '', origins: '', routes: '' };
+var LAST_BODY_KEY = '';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function cssId(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]/g, '_'); }
+function guardText(g) {
+  if (g == null) return 'none';
+  if (typeof g === 'string') return g;
+  if (typeof g === 'object') return g.strength || g.guard || 'unknown';
+  return String(g);
+}
+function badge(text, cls) { return '<span class="badge ' + cls + '">' + esc(text) + '</span>'; }
+function guardBadge(g) {
+  var t = guardText(g);
+  var cls = t === 'none' ? 'b-none' : t === 'strong' ? 'b-strong' : t === 'medium' || t === 'weak' ? 'b-' + t : 'b-warn';
+  return badge(t, cls);
+}
+function val(v) {
+  if (v == null || v === '') return '<span class="muted">—</span>';
+  return '<code class="v"><span class="ell">' + esc(v) + '</span></code>';
+}
+function match(row) {
+  if (!FILTER) return true;
+  return JSON.stringify(row).toLowerCase().indexOf(FILTER) !== -1;
+}
+function table(cols, rows, rowFn, emptyMsg) {
+  if (!rows.length) return '<div class="empty">' + (emptyMsg || 'No rows.') + '</div>';
+  var h = '<table><thead><tr>' + cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += rows.map(function (r) { return '<tr>' + rowFn(r).map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  return h + '</tbody></table>';
+}
+function toast(msg, bad) {
+  var box = document.getElementById('toast');
+  var el = document.createElement('div');
+  el.className = 'toast' + (bad ? ' bad' : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  requestAnimationFrame(function () { el.classList.add('show'); });
+  setTimeout(function () {
+    el.classList.remove('show');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250);
+  }, 1800);
+}
+function copyText(text, label) {
+  var okMsg = label || 'Copied payload';
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    if (ok) { toast(okMsg); return; }
+    fetch('/api/results/clipboard', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      toast(j && j.ok ? okMsg : 'Copy failed', !(j && j.ok));
+    }).catch(function () { toast('Copy failed', true); });
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+  } else fallback();
+}
+
+/* ---------- live model ---------- */
+// Confirmed means a probe token actually executed via the external channel
+// and reached the sink argument. Nothing else (heuristic sink matches,
+// observed messages, self-messages, legacy rows without sinkValue) counts.
+function isConfirmedFinding(f) {
+  return !!(f && f.executed && !f.selfExecuted &&
+    typeof f.sinkValue === 'string' && f.sinkValue !== '');
+}
+function vulnVerdict(f) {
+  if (isConfirmedFinding(f)) return badge('CONFIRMED', 'b-ok');
+  if (f.selfExecuted) return badge('SELF-EXEC', 'b-medium');
+  if (f.probe) return badge('SINK HIT', 'b-warn');
+  if (f.sourceWindow === 'self') return badge('SELF-TRAFFIC', 'b-medium');
+  return badge('SUSPECTED', 'b-warn');
+}
+function vulnClass(f) {
+  var s = String(f.sink || '') + ' ' + String(f.type || '');
+  if (/fetch|xmlhttprequest|sendbeacon|cspt/i.test(s)) return 'CSPT / API';
+  if (/^eval|settimeout|setinterval|function/i.test(String(f.sink || ''))) return 'XSS (JS)';
+  if (/innerhtml|outerhtml|insertadjacent|document\.write|script\.text|range|srcdoc/i.test(s)) return 'XSS (HTML)';
+  if (/setattribute:on/i.test(s)) return 'XSS (attribute)';
+  if (/href|location|window\.open|\.src|action|formaction/i.test(s)) return 'Redirect / URL';
+  return 'other';
+}
+function sortFindings(rows) {
+  return rows.slice().sort(function (a, b) {
+    return (isConfirmedFinding(b) ? 1 : 0) - (isConfirmedFinding(a) ? 1 : 0) ||
+      (b.selfExecuted ? 1 : 0) - (a.selfExecuted ? 1 : 0) ||
+      (b.probe ? 1 : 0) - (a.probe ? 1 : 0) ||
+      (a.sourceWindow === 'self' ? 1 : 0) - (b.sourceWindow === 'self' ? 1 : 0) ||
+      String(a.id || '').localeCompare(String(b.id || ''));
+  });
+}
+function currentTab() {
+  var tabs = (LIVE && LIVE.tabs) || [];
+  if (!tabs.length) return null;
+  for (var i = 0; i < tabs.length; i++) if (tabs[i].id === SEL) return tabs[i];
+  SEL = tabs[0].id;
+  return tabs[0];
+}
+function findFinding(id) {
+  var t = currentTab();
+  if (t) {
+    var rows = t.findings || [];
+    for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === String(id)) return rows[i];
+  }
+  var tabs = (LIVE && LIVE.tabs) || [];
+  for (var k = 0; k < tabs.length; k++) {
+    var fs = tabs[k].findings || [];
+    for (var j = 0; j < fs.length; j++) if (String(fs[j].id) === String(id)) return fs[j];
+  }
+  var persisted = (RTREE && RTREE.findings) || [];
+  for (var p = 0; p < persisted.length; p++) {
+    if (String(persisted[p].id) === String(id)) return persisted[p];
+  }
+  return null;
+}
+function tabOfFinding(id) {
+  var tabs = (LIVE && LIVE.tabs) || [];
+  for (var k = 0; k < tabs.length; k++) {
+    var fs = tabs[k].findings || [];
+    for (var j = 0; j < fs.length; j++) if (String(fs[j].id) === String(id)) return tabs[k];
+  }
+  return null;
+}
+function shortRoute(u) {
+  try {
+    var x = new URL(u);
+    return x.host + x.pathname + (x.search ? '?' + x.search.slice(1, 40) : '');
+  } catch (e) { return String(u || ''); }
+}
+function routeScopeKey(u) {
+  try { var x = new URL(String(u)); return x.origin + x.pathname + (x.hash || ''); } catch (e) { return String(u || ''); }
+}
+function routeKeyFull(u) {
+  try { var x = new URL(String(u)); return x.origin + x.pathname + x.search + (x.hash || ''); } catch (e) { return String(u || ''); }
+}
+function matchesRoute(rec, t) {
+  if (!rec || !rec.route) return true;
+  if (!t || !t.url) return true;
+  return routeScopeKey(rec.route) === routeScopeKey(t.url);
+}
+function findingsFor(t) { return ((t && t.findings) || []).filter(function (f) { return matchesRoute(f, t); }); }
+function guardedFor(t) { return ((t && t.guarded) || []).filter(function (g) { return matchesRoute(g, t); }); }
+function listenersFor(t) { return ((t && t.listeners) || []).filter(function (l) { return matchesRoute(l, t); }); }
+function messagesFor(t) { return ((t && t.messages) || []).filter(function (m) { return matchesRoute(m, t); }); }
+function requestsFor(t) { return ((t && t.requests) || []).filter(function (r) { return matchesRoute(r, t); }); }
+
+/* ---------- payload ---------- */
+function pocValue(f) {
+  var sink = String(f.sink || '');
+  var src = String(f.source || '');
+  if (/^(eval|Function|setTimeout|setInterval)$/i.test(sink) || /script execution/i.test(sink)) {
+    return 'window.__pwned=1;alert(document.domain)';
+  }
+  if (/^(window\.open|location\.)/i.test(sink)) return 'javascript:window.__pwned=1';
+  if (sink.indexOf('setAttribute:on') === 0) return 'window.__pwned=1';
+  if (/evalString|\.eval$|script|\.code$|\.js$|javascript/i.test(src)) {
+    return 'window.__pwned=1;alert(document.domain)';
+  }
+  if (/\.(url|href|src|action|targetUrl|next)$/i.test(src) &&
+      !/innerHTML|outerHTML|insertAdjacentHTML|document\./i.test(sink)) {
+    return 'javascript:window.__pwned=1';
+  }
+  return '<img src=x onerror="window.__pwned=1;alert(document.domain)">';
+}
+function pocShape(f) {
+  var rel = String(f.source || 'e.data').replace(/^e\.data\.?/, '');
+  var value = pocValue(f);
+  var type = String(f.probeType || '');
+  if (!type && f.msgPreview) {
+    try { var m = JSON.parse(f.msgPreview); if (m && typeof m.type === 'string') type = m.type; } catch (e) {}
+  }
+  if (!rel) return { payload: value, direct: true, fields: 'e.data' };
+  if (rel === '[0]') return { payload: [value], direct: false, fields: 'e.data[0]' };
+  var segs = rel.split('.').filter(Boolean);
+  var payload = {};
+  var cur = payload;
+  for (var i = 0; i < segs.length; i++) {
+    var seg = segs[i];
+    var idx = null;
+    var mm = seg.match(/^([^\[]*)\[(\d+)\]$/);
+    if (mm) { seg = mm[1]; idx = Number(mm[2]); }
+    if (i === segs.length - 1) {
+      if (idx === null) cur[seg] = value;
+      else { cur[seg] = []; cur[seg][idx] = value; }
+    } else {
+      cur[seg] = idx === null ? {} : [];
+      cur = cur[seg];
+    }
+  }
+  if (type && type !== 'message' && type !== 'raw') payload = Object.assign({ type: type }, payload);
+  return { payload: payload, direct: false, fields: rel };
+}
+function pocSnippet(f) {
+  var p = pocShape(f);
+  var h = String((f && f.guard && f.guard.handler) || '');
+  var send = (!p.direct && /JSON\s*\.\s*parse/.test(h)) ? 'JSON.stringify(payload)' : 'payload';
+  return 'var payload = ' + JSON.stringify(p.payload, null, 2) + ';\n\n' +
+    '// Same-tab console replay\n' +
+    'window.postMessage(' + send + ", '*');\n\n" +
+    "// Real cross-window replay from an attacker page:\n" +
+    '// var target = window.open("' + String(f.route || '') + '");\n' +
+    "// target.postMessage(" + send + ", '*');";
+}
+
+/* ---------- shell ---------- */
+function headerStatus() {
+  var cdp = (LIVE && LIVE.cdp) || { ok: false };
+  var st = document.getElementById('status');
+  if (cdp.ok) {
+    var nTabs = ((LIVE && LIVE.tabs) || []).filter(function (t) { return t.status === 'live'; }).length;
+    st.className = 'status on';
+    st.textContent = 'watching · ' + nTabs + ' tab' + (nTabs === 1 ? '' : 's');
+    document.getElementById('cdpInfo').textContent = (cdp.browser || 'CDP') + ' · ' + cdp.host + ':' + cdp.port;
+  } else {
+    st.className = 'status off';
+    st.textContent = 'CDP offline';
+    document.getElementById('cdpInfo').textContent = 'localhost:' + ((LIVE && LIVE.cdp && LIVE.cdp.port) || 9335) + ' unreachable';
+  }
+}
+
+function tabListHtml() {
+  var tabs = (LIVE && LIVE.tabs) || [];
+  if (!tabs.length) return '<div class="muted" style="padding:4px 8px">no tabs yet</div>';
+  return tabs.map(function (t) {
+    var fs = findingsFor(t);
+    var conf = fs.filter(isConfirmedFinding).length;
+    var sigCount = fs.length - conf;
+    var host = '';
+    try { host = new URL(t.url).host; } catch (e) { host = t.url || ''; }
+    var path = '';
+    try { path = new URL(t.url).pathname + new URL(t.url).search; } catch (e) { path = ''; }
+    if (path.length > 40) path = path.slice(0, 40) + '…';
+    return '<div class="side-item' + (t.id === SEL ? ' sel' : '') + '" data-id="' + esc(t.id) + '" title="' + esc(t.url || '') + '">' +
+      '<span class="live' + (t.status === 'live' ? ' on' : '') + '"></span>' +
+      '<div class="t">' + esc((t.frame ? 'frame · ' : '') + (t.title || host || 'tab')) + '</div>' +
+      '<div class="u">' + esc(host + path) + '</div>' +
+      '<span class="cnt' + (conf ? ' hot' : '') + '" title="' + esc(conf + ' confirmed' + (sigCount ? ' · ' + sigCount + ' signals' : '')) + '">' + conf + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+function renderSidebar(force) {
+  var sig = JSON.stringify(((LIVE && LIVE.tabs) || []).map(function (t) {
+    var fs = findingsFor(t);
+    return [t.id, t.title, t.url, t.status, fs.length, fs.filter(isConfirmedFinding).length];
+  }).concat([SEL]));
+  if (!force && sig === SIG.side) return;
+  SIG.side = sig;
+  document.getElementById('tabList').innerHTML = tabListHtml();
+  document.getElementById('tabCount').textContent = ((LIVE && LIVE.tabs) || []).length || '';
+}
+
+function renderHead(force) {
+  var t = currentTab();
+  var cdp = (LIVE && LIVE.cdp) || { ok: false };
+  var fs = t ? findingsFor(t) : [];
+  var confCount = fs.filter(isConfirmedFinding).length;
+  var counts = t ? {
+    f: confCount,
+    s: fs.length - confCount,
+    c: confCount,
+    l: listenersFor(t).length,
+    m: messagesFor(t).length,
+    g: guardedFor(t).length,
+    r: requestsFor(t).length,
+    e: (t.errors || []).length
+  } : { f: 0, s: 0, c: 0, l: 0, m: 0, g: 0, r: 0, e: 0 };
+  var sig = JSON.stringify([cdp.ok, cdp.browser, cdp.host, cdp.port, t && t.id, t && t.title, t && t.url, t && t.status, t && t.probe, t && t.probing, counts]);
+  if (force || sig !== SIG.head) {
+    SIG.head = sig;
+    var head = document.getElementById('pageHead');
+    if (!cdp.ok) {
+      head.innerHTML = '<div class="title">Waiting for browser on CDP localhost:' + esc(cdp.port || 9335) + '</div>' +
+        '<div class="url">Start Brave/Chrome with <code class="v">--remote-debugging-port=9335</code> (DOM Hunter\'s Brave already listens on 9335).</div>' +
+        '<div class="meta"><span class="m warn">If this panel runs in WSL but Brave on Windows, run the panel with Windows Node.</span></div>';
+    } else if (!t) {
+      head.innerHTML = '<div class="title">No page tabs yet</div><div class="url">Open or switch to a tab — it attaches automatically.</div>';
+    } else {
+      var probeTxt = t.probing ? 'probing…' :
+        (t.probe ? ((t.probe.count || 0) + ' sent' +
+          (t.probe.executed ? ' · executed: ' + ((t.probe.executedTypes || []).slice(0, 2).join(', ') || 'yes') :
+            t.probe.matched ? ' · sink hit' : ' · no hit')) : 'not run');
+      head.innerHTML = '<div class="title">' + esc(t.title || 'tab') + '</div>' +
+        '<div class="url">' + esc(t.url || '') + '</div>' +
+        '<div class="meta">' +
+        '<span class="m ok"><b>' + counts.f + '</b> confirmed findings</span>' +
+        (counts.s ? '<span class="m warn"><b>' + counts.s + '</b> signals</span>' : '') +
+        '<span class="m"><b>' + counts.l + '</b> listeners</span>' +
+        '<span class="m"><b>' + counts.m + '</b> messages</span>' +
+        '<span class="m"><b>' + counts.g + '</b> guarded</span>' +
+        '<span class="m"><b>' + counts.r + '</b> requests</span>' +
+        '<span class="m ' + (t.status === 'live' ? 'live' : 'off') + '"><b>' + esc(t.status) + '</b></span>' +
+        '<span class="m">probe <b>' + esc(probeTxt) + '</b></span>' +
+        '</div>';
+    }
+  }
+
+  document.getElementById('n-findings').textContent = counts.f;
+  document.getElementById('n-findings').className = 'n' + (counts.f ? ' hot' : '');
+  document.getElementById('n-signals').textContent = counts.s;
+  document.getElementById('n-signals').className = 'n' + (counts.s ? ' hot' : '');
+  document.getElementById('n-report').textContent = counts.c;
+  document.getElementById('n-report').className = 'n' + (counts.c ? ' hot' : '');
+  document.getElementById('n-listeners').textContent = counts.l;
+  document.getElementById('n-messages').textContent = counts.m;
+  document.getElementById('n-guarded').textContent = counts.g;
+  document.getElementById('n-requests').textContent = counts.r;
+  document.getElementById('n-errors').textContent = counts.e;
+
+  document.getElementById('reloadTab').disabled = !t || t.status !== 'live';
+  document.getElementById('probeTab').disabled = !t || t.status !== 'live' || t.probing;
+  document.getElementById('clearTab').disabled = !t;
+
+  var chip = document.getElementById('scopeChip');
+  if (t) {
+    chip.innerHTML = 'route <b>' + esc(shortRoute(t.url || '')) + '</b>';
+    chip.title = t.url || '';
+    chip.style.display = '';
+  } else {
+    chip.style.display = 'none';
+  }
+}
+
+/* ---------- findings ---------- */
+function findingDetails(f) {
+  var g = f.guard || {};
+  var out = '<div class="fxgrid">' +
+    '<div><span class="lbl">Source window</span>' + esc(f.sourceWindow || '—') + '</div>' +
+    '<div><span class="lbl">Message type</span>' + esc(f.probeType || '—') + '</div>' +
+    '<div><span class="lbl">Value</span>' + val(f.value) + '</div>' +
+    '<div><span class="lbl">Route</span>' + val(f.route || '') + '</div>';
+  if (g.evidence) out += '<div class="wide"><span class="lbl">Guard evidence</span><code class="v">' + esc(g.evidence) + '</code></div>';
+  if (f.msgPreview) out += '<div class="wide"><span class="lbl">Message preview</span><pre class="raw">' + esc(f.msgPreview) + '</pre></div>';
+  if (g.handler) out += '<div class="wide"><span class="lbl">Handler source</span><pre class="raw">' + esc(g.handler) + '</pre></div>';
+  return out + '</div>';
+}
+
+function findingRow(f) {
+  var id = String(f.id || '');
+  var open = !!EXPANDED[id];
+  var conf = isConfirmedFinding(f);
+  var actions = '<div class="row-actions">';
+  if (conf) actions += '<button class="btn-sm primary" data-act="report" data-fid="' + esc(id) + '">Report</button>';
+  actions += '<button class="btn-sm ghost" data-act="copy" data-fid="' + esc(id) + '">Copy</button>';
+  actions += '<button class="btn-sm ghost" data-act="expand" data-fid="' + esc(id) + '">' + (open ? 'Hide' : 'Details') + '</button>';
+  actions += '</div>';
+  var row = '<tr class="frow ' + (conf ? 'confirmed' : 'signal') + '">' +
+    '<td><div class="mono">' + esc(id || '—') + (f.count > 1 ? ' <span class="muted">×' + f.count + '</span>' : '') + '</div>' + vulnVerdict(f) + '</td>' +
+    '<td><span class="mono">' + esc(vulnClass(f)) + '</span></td>' +
+    '<td><div class="flow"><span class="mono">' + esc(f.source || '') + '</span><span class="arrow">→</span><code class="v">' + esc(f.sink || '') + '</code></div>' +
+      (f.probeType ? '<div class="hint">' + esc(f.probeType) + '</div>' : '') + '</td>' +
+    '<td>' + guardBadge(f.guard) + '</td>' +
+    '<td>' + val(f.messageOrigin || '') + '</td>' +
+    '<td class="actcell">' + actions + '</td></tr>';
+  if (open) row += '<tr class="fextra"><td colspan="6">' + findingDetails(f) + '</td></tr>';
+  return row;
+}
+
+function findingsCard(rows, title, note) {
+  if (!rows.length) return '';
+  var conf = rows.filter(isConfirmedFinding).length;
+  var h = '<div class="card"><div class="hd"><b>' + esc(title) + '</b><span class="muted">' + rows.length + ' rows · ' + conf + ' confirmed</span></div>';
+  if (note) h += '<div class="banner ' + (note.cls || '') + '" style="margin:10px 12px 0">' + note.text + '</div>';
+  h += '<table><thead><tr><th>finding</th><th>class</th><th>source → sink</th><th>guard</th><th>origin</th><th style="text-align:right">actions</th></tr></thead><tbody>' +
+    rows.map(findingRow).join('') + '</tbody></table></div>';
+  return h;
+}
+
+function renderFindings(t) {
+  var rows = sortFindings(findingsFor(t).filter(isConfirmedFinding).filter(match));
+  if (!rows.length) {
+    if (FILTER) return '<div class="empty">No confirmed findings match the filter.</div>';
+    return '<div class="empty"><b>No confirmed findings on this route.</b><br>Only flows where a probe token actually executed (external message channel) appear here. Unproven sink hits stay under <b>Signals</b>.</div>';
+  }
+  return findingsCard(rows, 'Findings — ' + shortRoute(t.url || 'this route'));
+}
+
+function renderSignals(t) {
+  var rows = sortFindings(findingsFor(t).filter(match).filter(function (f) { return !isConfirmedFinding(f); }));
+  if (!rows.length) return '<div class="empty">No unconfirmed sink hits or self-traffic on this route.</div>';
+  return findingsCard(rows, 'Signals — ' + shortRoute(t.url || 'this route'), {
+    cls: 'info',
+    text: 'Unproven sink hits, kept out of <b>Findings</b>/<b>Report</b> until a probe token actually executes.'
+  });
+}
+
+function reportCard(f) {
+  var g = f.guard || {};
+  var snip = pocSnippet(f);
+  var fid = esc(String(f.id || ''));
+  return '<div class="card repcard" id="rep-' + cssId(f.id) + '">' +
+    '<div class="hd"><div><b>' + esc(f.id || 'finding') + ' · ' + esc(vulnClass(f)) + '</b> ' + vulnVerdict(f) + '</div>' +
+    '<div class="grow"></div>' +
+    '<div class="rep-actions">' +
+    '<button class="btn-sm primary" data-act="copy" data-fid="' + fid + '">Copy payload</button>' +
+    '<button class="btn-sm ghost" data-act="open-result" data-fid="' + fid + '">Saved report</button>' +
+    '</div></div>' +
+    '<div class="repbody">' +
+    '<div class="kv"><span>Target</span>' + val(f.route || '') + '</div>' +
+    '<div class="kv"><span>Flow</span><span class="mono">' + esc(f.source || '') + '</span><span class="arrow muted">→</span><code class="v">' + esc(f.sink || '') + '</code></div>' +
+    '<div class="kv"><span>Message type</span><code class="v">' + esc(f.probeType || '—') + '</code></div>' +
+    '<div class="kv"><span>Guard</span>' + guardBadge(g) + (g.evidence ? '<span class="mono muted">' + esc(String(g.evidence).slice(0, 180)) + '</span>' : '') + '</div>' +
+    '<div class="kv"><span>Evidence</span><span>probe token executed from message origin <b>' + esc(f.messageOrigin || 'probe') + '</b> (channel: <b>' + esc(f.probeChannel || 'external') + '</b>, source window: <b>' + esc(f.sourceWindow || 'external') + '</b>).</span></div>' +
+    '<div style="margin-top:10px"><b>Steps to reproduce</b><ol>' +
+    '<li>Open <code class="v">' + esc(f.route || 'the target page') + '</code> in the attached browser and log in if needed.</li>' +
+    '<li>Open DevTools → Console in that tab.</li>' +
+    '<li>Paste the payload below and press Enter. Keep the <code>' + esc(f.source || 'e.data') + '</code> field exactly as shown.</li>' +
+    '<li>An alert with the target origin (or <code>window.__pwned === 1</code>) means the flow is exploitable.</li>' +
+    '</ol></div>' +
+    '<div class="codebox"><div class="codehead"><span>payload</span><button class="btn-sm ghost" data-act="copy" data-fid="' + fid + '">copy</button></div>' +
+    '<pre>' + esc(snip) + '</pre></div>' +
+    '</div></div>';
+}
+
+function renderReport(t) {
+  var all = sortFindings(findingsFor(t).filter(isConfirmedFinding));
+  if (!all.length) {
+    return '<div class="empty"><b>No confirmed report yet.</b><br>Confirmed flows appear here as cards with target, message type, guard and a copy-paste payload.</div>';
+  }
+  return '<div class="banner info" style="margin-top:0">Each card has a <b>Copy payload</b> button. Paste it in the target tab\'s console, or use the commented cross-window replay from an attacker page.</div>' +
+    all.map(reportCard).join('');
+}
+
+function renderListeners(t) {
+  var all = listenersFor(t);
+  var rows = all.filter(match);
+  if (!all.length) return '<div class="empty">No message listeners recorded on this route yet.</div>';
+  if (!rows.length) return '<div class="empty">No listeners match the filter.</div>';
+  return '<div class="card"><div class="hd"><b>Message listeners — ' + esc(shortRoute(t.url || '')) + '</b><span class="muted">' + rows.length + ' shown</span></div>' +
+    '<table><thead><tr><th>event</th><th>target</th><th>guard</th><th>form</th><th>handler source</th></tr></thead><tbody>' +
+    rows.map(function (l, i) {
+      var g = l.guard || {};
+      var hints = l.hints && (Object.keys(l.hints).length) ? JSON.stringify(l.hints) : '';
+      var hsrc = g.handler || '';
+      var copyBtn = hsrc ? '<button class="btn-sm ghost" data-copy="' + esc(hsrc) + '" data-copylabel="Copied handler">copy</button>' : '';
+      return '<tr><td>' + esc(l.event || '') + '</td><td class="mono">' + esc(l.target || '') + '</td><td>' + guardBadge(g) + '</td>' +
+        '<td>' + esc(l.property ? 'onmessage property' : l.object ? 'handleEvent object' : 'addEventListener') + '</td>' +
+        '<td><div style="display:flex;gap:8px;align-items:flex-start"><details data-dk="L:' + esc(l.sig || i) + '" style="flex:1;min-width:0"><summary>' + (g.evidence ? esc(String(g.evidence).slice(0, 60)) : 'show source') + '</summary>' +
+        (g.evidence ? '<div class="muted" style="margin:6px 0 3px">guard: <code class="v">' + esc(g.evidence) + '</code></div>' : '') +
+        (g.handler ? '<pre class="raw">' + esc(g.handler) + '</pre>' : '<div class="muted">handler source not captured</div>') +
+        (hints ? '<div class="hint">hints ' + esc(hints) + '</div>' : '') +
+        '</details>' + copyBtn + '</div></td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+
+function renderMessages(t) {
+  var all = messagesFor(t);
+  var rows = all.filter(match);
+  if (!all.length) return '<div class="empty">No message events observed on this route yet.<br>Send a <code>postMessage</code> to this page and it will be flattened into leaves here.</div>';
+  return '<div class="card"><div class="hd"><b>Messages — ' + esc(shortRoute(t.url || '')) + '</b><span class="muted">' + rows.length + ' shown</span></div>' +
+    table(['#', 'origin', 'source', 'guard', 'leaves', 'preview'], rows, function (m) {
+      var leavesJson = JSON.stringify(m.leaves || [], null, 2);
+      return ['<span class="mono">' + esc(m.id) + '</span>', esc(m.origin || '(empty)'), esc(m.sourceKind || ''), guardBadge(m.guard),
+        '<div style="display:flex;gap:6px;align-items:flex-start"><details data-dk="M:' + esc(m.id) + '"><summary>' + ((m.leaves || []).length) + '</summary><pre class="raw">' + esc(leavesJson) + '</pre></details>' +
+        '<button class="btn-sm ghost" data-copy="' + esc(leavesJson) + '" data-copylabel="Copied leaves">json</button></div>',
+        '<div style="display:flex;gap:6px;align-items:flex-start"><span>' + val(m.preview) + '</span><button class="btn-sm ghost" data-act="copy-msg" data-msg="' + esc(m.id) + '">copy</button></div>'];
+    }, 'No messages match the filter.') + '</div>';
+}
+
+function renderGuarded(t) {
+  var all = guardedFor(t);
+  var rows = all.filter(match);
+  if (!all.length) return '<div class="empty">No blocked flows. Guarded source→sink hits (strong origin / self source) are recorded here, not reported as findings.</div>';
+  return '<div class="card"><div class="hd"><b>Guarded flows — ' + esc(shortRoute(t.url || '')) + '</b><span class="muted">' + rows.length + ' shown</span></div>' +
+    table(['source → sink', 'guard', 'reason', 'value', 'route', ''], rows, function (g) {
+      var txt = 'Flow: ' + (g.source || '') + ' -> ' + (g.sink || '') +
+        '\nGuard: ' + guardText(g.guard) + (g.guard && g.guard.evidence ? ' (' + g.guard.evidence + ')' : '') +
+        '\nReason: ' + (g.reason || '') + '\nValue: ' + (g.value || '') + '\nRoute: ' + (g.route || '');
+      return ['<div class="flow"><span class="mono">' + esc(g.source || '') + '</span><span class="arrow">→</span><code class="v">' + esc(g.sink || '') + '</code></div>', guardBadge(g.guard), esc(g.reason || ''), val(g.value), val(g.route || ''),
+        '<button class="btn-sm ghost" data-copy="' + esc(txt) + '" data-copylabel="Copied flow">copy</button>'];
+    }, 'No guarded flows match the filter.') + '</div>';
+}
+
+function renderRequests(t) {
+  var all = requestsFor(t);
+  var rows = all.filter(match);
+  if (!all.length) return '<div class="empty">No state-changing requests with a message leaf in the path yet.</div>';
+  return '<div class="card"><div class="hd"><b>Requests — ' + esc(shortRoute(t.url || '')) + '</b><span class="muted">' + rows.length + ' shown</span></div>' +
+    table(['kind', 'method', 'url', 'guard', 'path hits', ''], rows, function (r) {
+      return [esc(r.kind || ''), esc(r.method || ''), val(r.url), guardBadge(r.guard), '<details data-dk="R:' + esc(r.url) + '"><summary>' + ((r.hits || []).length) + '</summary><pre class="raw">' + esc(JSON.stringify(r.hits || [], null, 2)) + '</pre></details>',
+        '<div class="row-actions"><button class="btn-sm ghost" data-copy="' + esc(r.url || '') + '" data-copylabel="Copied URL">url</button>' +
+        '<button class="btn-sm ghost" data-copy="' + esc(JSON.stringify(r.hits || [], null, 2)) + '" data-copylabel="Copied hits">hits</button></div>'];
+    }, 'No requests match the filter.') + '</div>';
+}
+
+function renderErrors(t) {
+  var rows = (t.errors || []).filter(match);
+  if (!(t.errors || []).length) return '<div class="empty">No page exceptions recorded on this route.</div>';
+  return '<div class="card"><div class="hd"><b>Page exceptions — ' + esc(shortRoute(t.url || '')) + '</b><span class="muted">' + rows.length + ' shown</span>' +
+    '<div class="grow"></div><button class="btn-sm ghost" data-copy="' + esc(rows.join('\n')) + '" data-copylabel="Copied errors">copy all</button></div>' +
+    '<pre class="raw">' + esc(rows.join('\n')) + '</pre></div>';
+}
+
+function tabFingerprint(t) {
+  // Cheap change detector: the panel polls every 2s, so avoid serializing
+  // every message leaf just to decide whether the DOM needs to change.
+  return JSON.stringify([
+    t.id, TAB, FILTER, EXPANDED, t.status, t.probe, t.probing,
+    (listenersFor(t)).map(function (l) { return [l.sig, l.guard && l.guard.strength]; }),
+    (findingsFor(t)).map(function (f) {
+      return [f.id, f.count, f.executed, f.selfExecuted, f.probe, f.verdict, f.probeType, f.messageOrigin, f.value];
+    }),
+    (messagesFor(t)).map(function (m) { return [m.id, m.at, (m.leaves || []).length]; }),
+    guardedFor(t).length, requestsFor(t).length,
+    (t.errors || []).join('\n')
+  ]);
+}
+
+function renderBody(t, force) {
+  var body = document.getElementById('tabBody');
+  if (!t) {
+    if (force || SIG.body !== 'none') {
+      SIG.body = 'none';
+      body.innerHTML = '<div class="empty">' + ((LIVE && LIVE.cdp && LIVE.cdp.ok) ? 'No tabs attached yet.' : 'Live results appear here once the browser is reachable on CDP.') + '</div>';
+    }
+    return;
+  }
+  var sig = tabFingerprint(t);
+  if (!force && sig === SIG.body) return;
+  SIG.body = sig;
+  var key = t.id + '|' + TAB;
+  var keep = key === LAST_BODY_KEY ? body.scrollTop : 0;
+  LAST_BODY_KEY = key;
+  var html;
+  if (TAB === 'findings') html = renderFindings(t);
+  else if (TAB === 'signals') html = renderSignals(t);
+  else if (TAB === 'report') html = renderReport(t);
+  else if (TAB === 'listeners') html = renderListeners(t);
+  else if (TAB === 'messages') html = renderMessages(t);
+  else if (TAB === 'guarded') html = renderGuarded(t);
+  else if (TAB === 'requests') html = renderRequests(t);
+  else html = renderErrors(t);
+  body.innerHTML = html;
+  body.scrollTop = keep;
+  applyOpenDetails(body);
+  if (TAB === 'report' && FOCUS_FID) {
+    var el = document.getElementById('rep-' + cssId(FOCUS_FID));
+    FOCUS_FID = '';
+    if (el) {
+      el.classList.add('focus');
+      requestAnimationFrame(function () { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    }
+  }
+}
+
+function renderLive(force) {
+  headerStatus();
+  renderSidebar(force);
+  renderHead(force);
+  renderBody(currentTab(), force);
+}
+
+function setView(v) {
+  VIEW = v;
+  var isLive = v.kind === 'live';
+  var isResults = v.kind === 'results';
+  var isDb = v.kind === 'database';
+  document.getElementById('liveView').style.display = isLive ? 'flex' : 'none';
+  document.getElementById('resultsView').style.display = isResults ? 'flex' : 'none';
+  document.getElementById('dbView').style.display = isDb ? 'block' : 'none';
+  document.getElementById('otherView').style.display = (!isLive && !isResults && !isDb) ? 'flex' : 'none';
+  document.querySelectorAll('#viewswitch button').forEach(function (b) {
+    var on = (isLive && b.getAttribute('data-view') === 'live') ||
+      (isResults && b.getAttribute('data-view') === 'results') ||
+      (isDb && b.getAttribute('data-view') === 'database');
+    b.classList.toggle('active', on);
+  });
+  if (isLive) renderLive(true);
+  else if (isResults) setRSub(RSUB);
+  else if (isDb) loadDb(true);
+  else renderOther();
+}
+
+function render() {
+  if (VIEW.kind === 'live') renderLive(false);
+  else if (VIEW.kind === 'database') { /* rendered by loadDb */ }
+  else if (VIEW.kind !== 'results') renderOther();
+}
+
+/* ---------- results ---------- */
+function mdToHtml(md) {
+  md = String(md || '').replace(/^<!-- msg-hunter:auto -->\r?\n?/, '');
+  var lines = esc(md).split('\n');
+  var out = [], i = 0, inFence = false, fence = [];
+  function inline(s) {
+    var codes = [];
+    s = s.replace(/`([^`]+)`/g, function (_, c) { codes.push(c); return '\u0001' + (codes.length - 1) + '\u0001'; });
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    return s.replace(/\u0001(\d+)\u0001/g, function (_, n) { return '<code>' + codes[Number(n)] + '</code>'; });
+  }
+  while (i < lines.length) {
+    var line = lines[i];
+    if (/^```/.test(line)) {
+      if (inFence) { out.push('<pre>' + fence.join('\n') + '</pre>'); fence = []; inFence = false; }
+      else inFence = true;
+      i++; continue;
+    }
+    if (inFence) { fence.push(line); i++; continue; }
+    var h = line.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { out.push('<h' + h[1].length + '>' + inline(h[2]) + '</h' + h[1].length + '>'); i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      var rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { rows.push(lines[i]); i++; }
+      var cells = rows.map(function (r) { return r.trim().replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); }); });
+      var head = cells.shift();
+      if (cells.length && /^[-\s:]+$/.test(cells[0].join('').replace(/\|/g, ''))) cells.shift();
+      var t = '<table><thead><tr>' + head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      t += cells.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inline(c) + '</td>'; }).join('') + '</tr>'; }).join('');
+      out.push(t + '</tbody></table>');
+      continue;
+    }
+    if (/^\s*[-*]\s+/.test(line)) {
+      var items = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*]\s+/, '')); i++; }
+      out.push('<ul>' + items.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</ul>');
+      continue;
+    }
+    if (/^\s*\d+\.\s+/.test(line)) {
+      var nitems = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) { nitems.push(lines[i].replace(/^\s*\d+\.\s+/, '')); i++; }
+      out.push('<ol>' + nitems.map(function (x) { return '<li>' + inline(x) + '</li>'; }).join('') + '</ol>');
+      continue;
+    }
+    if (/^\s*---+\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
+    if (!line.trim()) { i++; continue; }
+    var para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#|\s*\||\s*[-*]\s|\s*\d+\.\s|```)/.test(lines[i])) { para.push(lines[i]); i++; }
+    out.push('<p>' + inline(para.join(' ')) + '</p>');
+  }
+  if (inFence) out.push('<pre>' + fence.join('\n') + '</pre>');
+  return out.join('\n');
+}
+
+function resultFileRow(f, cls) {
+  if (!f) return '';
+  var label = f.route || f.name || f.file;
+  return '<div class="rfile ' + (cls || '') + (f.file === RSEL ? ' sel' : '') + '" data-file="' + esc(f.file) + '" title="' + esc(f.file) + '">' +
+    '<span class="rlabel">' + esc(label) + '</span>' +
+    (f.confirmed ? '<span class="count ok">' + f.confirmed + '</span>' : '') +
+    '</div>';
+}
+
+function labSection(isOpen) {
+  var labs = (RTREE && RTREE.labs) || [];
+  if (!labs.length) return '';
+  isOpen = isOpen || function () { return false; };
+  var html = '<div class="rtree-sec">Lab validation — confirmed only</div>';
+  labs.forEach(function (l) {
+    var key = 'lab:' + l.key;
+    var badge2 = l.confirmedTotal
+      ? '<span class="count ok" title="' + esc(l.confirmedTotal + ' confirmed executions across ' + l.scenarios.length + ' scenarios') + '">' + l.confirmedTotal + ' confirmed</span>'
+      : '';
+    var rows = (l.scenarios || []).map(function (s) {
+      return '<div class="rfile lab' + (s.file === RSEL ? ' sel' : '') + '" data-file="' + esc(s.file) + '" title="' + esc(s.route + (s.detail ? ' — ' + s.detail : '')) + '">' +
+        '<span class="rlabel">' + esc(s.id) + '</span>' +
+        '<span class="count ok">' + s.confirmed + '</span>' +
+        '</div>';
+    }).join('');
+    html += '<details class="labset" data-key="' + esc(key) + '"' + (isOpen(key, true) ? ' open' : '') + '>' +
+      '<summary><span class="hname">' + esc(l.label) + '</span>' + badge2 + '</summary>' + rows + '</details>';
+  });
+  return html;
+}
+
+function originOf(u) {
+  try { var x = new URL(String(u)); return x.origin; } catch (e) { return 'unknown'; }
+}
+
+function allFindings() {
+  var seen = {};
+  var out = [];
+  function add(f) {
+    if (!f || !f.route || !isConfirmedFinding(f)) return;
+    var key = [f.route || '', f.source || '', f.sink || '', f.probeType || '', f.probeChannel || ''].join('|');
+    if (seen[key]) return;
+    seen[key] = 1;
+    out.push(f);
+  }
+  var tabs = (LIVE && LIVE.tabs) || [];
+  for (var i = 0; i < tabs.length; i++) {
+    var fs = tabs[i].findings || [];
+    for (var j = 0; j < fs.length; j++) add(fs[j]);
+  }
+  var persisted = (RTREE && RTREE.findings) || [];
+  for (var p = 0; p < persisted.length; p++) add(persisted[p]);
+  return out;
+}
+
+function originGroups() {
+  var map = new Map();
+  allFindings().forEach(function (f) {
+    if (!f.route) return;
+    var org = originOf(f.route);
+    var g = map.get(org);
+    if (!g) { g = { origin: org, findings: [], routes: new Map() }; map.set(org, g); }
+    g.findings.push(f);
+    var rk = routeKeyFull(f.route);
+    var r = g.routes.get(rk);
+    if (!r) { r = { route: f.route, findings: [] }; g.routes.set(rk, r); }
+    r.findings.push(f);
+  });
+  var out = Array.from(map.values());
+  out.forEach(function (g) {
+    g.findings = sortFindings(g.findings);
+    g.routes = Array.from(g.routes.values());
+    g.routes.forEach(function (r) { r.findings = sortFindings(r.findings); });
+    g.routes.sort(function (a, b) { return String(a.route).localeCompare(String(b.route)); });
+    g.confirmed = g.findings.filter(isConfirmedFinding).length;
+  });
+  if (RQFILTER) {
+    out = out.map(function (g) {
+      var originHit = g.origin.toLowerCase().indexOf(RQFILTER) !== -1;
+      var rs = g.routes.map(function (r) {
+        var fs = originHit ? r.findings : r.findings.filter(function (f) {
+          return JSON.stringify(f).toLowerCase().indexOf(RQFILTER) !== -1;
+        });
+        return fs.length ? { route: r.route, findings: fs } : null;
+      }).filter(Boolean);
+      if (!rs.length) return null;
+      g.routes = rs;
+      g.findings = [];
+      rs.forEach(function (r) { g.findings = g.findings.concat(r.findings); });
+      g.confirmed = g.findings.filter(isConfirmedFinding).length;
+      return g;
+    }).filter(Boolean);
+  }
+  out.sort(function (a, b) { return a.origin.localeCompare(b.origin); });
+  return out;
+}
+
+function routeGroups() {
+  var map = new Map();
+  allFindings().forEach(function (f) {
+    if (!f.route) return;
+    var rk = routeKeyFull(f.route);
+    var g = map.get(rk);
+    if (!g) {
+      g = { route: f.route, key: rk, origin: originOf(f.route), findings: [] };
+      map.set(rk, g);
+    }
+    g.findings.push(f);
+  });
+  var out = Array.from(map.values());
+  out.forEach(function (g) {
+    g.findings = sortFindings(g.findings);
+    g.confirmed = g.findings.filter(isConfirmedFinding).length;
+  });
+  if (RQFILTER) {
+    out = out.filter(function (g) {
+      return (g.route + ' ' + g.origin + ' ' + JSON.stringify(g.findings)).toLowerCase().indexOf(RQFILTER) !== -1;
+    });
+  }
+  out.sort(function (a, b) {
+    return String(a.origin).localeCompare(String(b.origin)) || String(a.route).localeCompare(String(b.route));
+  });
+  return out;
+}
+
+function reportForRoute(route) {
+  var direct = reportForFinding({ route: route });
+  if (direct) return direct;
+  var key = routeKeyFull(route);
+  var labs = (RTREE && RTREE.labs) || [];
+  for (var i = 0; i < labs.length; i++) {
+    var sc = labs[i].scenarios || [];
+    for (var j = 0; j < sc.length; j++) {
+      if (routeKeyFull(sc[j].route) === key) return sc[j].file;
+    }
+  }
+  return '';
+}
+function reportForHost(rawOrigin) {
+  var host = '';
+  try { host = new URL(String(rawOrigin)).host; } catch (e) { host = String(rawOrigin || ''); }
+  var hosts = (RTREE && RTREE.hosts) || [];
+  for (var i = 0; i < hosts.length; i++) {
+    if (hosts[i].host === host && hosts[i].summary) return hosts[i].summary.file;
+  }
+  return '';
+}
+function routeActionBar(route) {
+  return '<span class="actbar">' +
+    '<button class="btn-sm ghost" data-act="open-route" data-route="' + esc(route) + '" title="open generated route report">report</button>' +
+    '<button class="btn-sm ghost" data-act="edit-route" data-route="' + esc(route) + '" title="edit generated route report">edit</button>' +
+    '<button class="btn-sm ghost" data-act="copy-route" data-route="' + esc(route) + '" title="copy every payload on this route">copy</button>' +
+    '</span>';
+}
+
+function routeDisplay(u) {
+  try {
+    var x = new URL(String(u));
+    return { host: x.host, path: x.pathname + (x.search ? '?' + x.search.slice(1, 70) : '') + (x.hash || '') };
+  } catch (e) { return { host: '', path: String(u || '') }; }
+}
+
+function renderRoutes() {
+  var box = document.getElementById('rsub-routes');
+  if (!box) return;
+  var groups = routeGroups();
+  var sig = JSON.stringify([groups, RQFILTER]);
+  if (sig === SIG.routes) return;
+  SIG.routes = sig;
+  var total = 0, withReport = 0, origins = new Set();
+  groups.forEach(function (g) {
+    total += g.confirmed;
+    origins.add(g.origin);
+    if (reportForRoute(g.route)) withReport++;
+  });
+  var info = document.getElementById('originsInfo');
+  if (info) info.textContent = groups.length ? (total + ' confirmed · ' + groups.length + ' route' + (groups.length === 1 ? '' : 's') + ' · ' + origins.size + ' origin' + (origins.size === 1 ? '' : 's')) : '';
+  if (!groups.length) {
+    box.innerHTML = '<div class="empty">' + (RQFILTER ? 'No confirmed findings match the filter.' : 'No confirmed findings yet.<br>Confirmed flows are grouped here by route as soon as a probe token executes.') + '</div>';
+    return;
+  }
+  var keep = box.scrollTop;
+  var html = '<div class="res-stats">' +
+    '<div class="stat ok"><b>' + total + '</b><span>confirmed</span></div>' +
+    '<div class="stat accent"><b>' + groups.length + '</b><span>routes</span></div>' +
+    '<div class="stat"><b>' + origins.size + '</b><span>origins</span></div>' +
+    '<div class="stat"><b>' + withReport + '</b><span>saved reports</span></div>' +
+    '</div>';
+  html += groups.map(function (g) {
+    var d = routeDisplay(g.route);
+    return '<div class="card route-card">' +
+      '<div class="hd">' +
+        '<span class="host">' + esc(d.host) + '</span>' +
+        '<span class="rpath" title="' + esc(g.route) + '">' + esc(d.path) + '</span>' +
+        '<span class="orig-chip" title="' + esc(g.origin) + '">' + esc(g.origin) + '</span>' +
+        '<span class="badge b-ok">' + g.confirmed + ' confirmed</span>' +
+        '<div class="grow"></div>' + routeActionBar(g.route) +
+      '</div>' +
+      '<table class="findtable origin-table"><thead><tr><th>finding</th><th>class</th><th>source → sink</th><th>guard</th><th style="text-align:right">actions</th></tr></thead><tbody>' +
+      g.findings.map(originRow).join('') + '</tbody></table>' +
+      '</div>';
+  }).join('');
+  box.innerHTML = html;
+  box.scrollTop = keep;
+}
+
+function originRow(f) {
+  var conf = isConfirmedFinding(f);
+  return '<tr class="frow ' + (conf ? 'confirmed' : 'signal') + '">' +
+    '<td><div class="mono">' + esc(f.id || '—') + (f.count > 1 ? ' <span class="muted">×' + f.count + '</span>' : '') + '</div>' + vulnVerdict(f) + '</td>' +
+    '<td><span class="mono">' + esc(vulnClass(f)) + '</span></td>' +
+    '<td><div class="flow"><span class="mono">' + esc(f.source || '') + '</span><span class="arrow">→</span><code class="v">' + esc(f.sink || '') + '</code></div>' +
+      (f.probeType ? '<div class="hint">' + esc(f.probeType) + '</div>' : '') + '</td>' +
+    '<td>' + guardBadge(f.guard) + '</td>' +
+    '<td class="actcell"><div class="row-actions">' +
+      (conf ? '<button class="btn-sm primary" data-act="open-result" data-fid="' + esc(f.id) + '">Report</button>' : '') +
+      '<button class="btn-sm ghost" data-act="copy" data-fid="' + esc(f.id) + '">Copy</button>' +
+      '</div></td></tr>';
+}
+
+function renderOrigins() {
+  var box = document.getElementById('rsub-origins');
+  if (!box) return;
+  var groups = originGroups();
+  var sig = JSON.stringify([groups, RQFILTER]);
+  if (sig === SIG.origins) return;
+  SIG.origins = sig;
+  var total = 0, confirmed = 0;
+  groups.forEach(function (g) { total += g.findings.length; confirmed += g.confirmed; });
+  document.getElementById('originsInfo').textContent = groups.length ? (total + ' confirmed finding' + (total === 1 ? '' : 's') + ' · ' + groups.length + ' origin' + (groups.length === 1 ? '' : 's')) : '';
+  if (!groups.length) {
+    box.innerHTML = '<div class="empty">' + (RQFILTER ? 'No confirmed findings match the filter.' : 'No confirmed findings yet.<br>Confirmed findings appear here once a probe token actually executes.') + '</div>';
+    return;
+  }
+  var keep = box.scrollTop;
+  var routesTotal = 0;
+  groups.forEach(function (g) { routesTotal += g.routes.length; });
+  var html = '<div class="res-stats">' +
+    '<div class="stat ok"><b>' + total + '</b><span>confirmed</span></div>' +
+    '<div class="stat accent"><b>' + groups.length + '</b><span>origins</span></div>' +
+    '<div class="stat"><b>' + routesTotal + '</b><span>routes</span></div>' +
+    '</div>';
+  html += groups.map(function (g) {
+    var hostReport = reportForHost(g.origin);
+    var h = '<div class="card origin-card"><div class="hd"><b class="mono">' + esc(g.origin) + '</b>' +
+      '<span class="badge b-ok">' + g.confirmed + ' confirmed</span>' +
+      '<span class="muted">' + g.routes.length + ' route' + (g.routes.length === 1 ? '' : 's') + '</span>' +
+      '<div class="grow"></div><span class="actbar">' +
+      (hostReport ? '<button class="btn-sm ghost" data-act="open-host" data-origin="' + esc(g.origin) + '" title="open host summary report">report</button>' +
+        '<button class="btn-sm ghost" data-act="edit-host" data-origin="' + esc(g.origin) + '" title="edit host summary report">edit</button>' : '') +
+      '<button class="btn-sm primary" data-act="copy-origin" data-origin="' + esc(g.origin) + '">Copy payloads</button></span></div>';
+    g.routes.forEach(function (r) {
+      h += '<div class="route-group"><div class="route-head"><span class="rlabel" title="' + esc(r.route) + '">' + esc(shortRoute(r.route)) + '</span>' +
+        '<span class="muted">' + r.findings.length + ' confirmed</span>' + routeActionBar(r.route) + '</div>' +
+        '<table class="findtable origin-table"><thead><tr><th>finding</th><th>class</th><th>source → sink</th><th>guard</th><th style="text-align:right">actions</th></tr></thead><tbody>' +
+        r.findings.map(originRow).join('') + '</tbody></table></div>';
+    });
+    return h + '</div>';
+  }).join('');
+  box.innerHTML = html;
+  box.scrollTop = keep;
+}
+
+function setRSub(name) {
+  RSUB = name;
+  document.querySelectorAll('#resultsTabs button').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-rsub') === name);
+  });
+  document.getElementById('rsub-routes').style.display = name === 'routes' ? 'block' : 'none';
+  document.getElementById('rsub-origins').style.display = name === 'origins' ? 'block' : 'none';
+  document.getElementById('rsub-reports').style.display = name === 'reports' ? 'flex' : 'none';
+  document.getElementById('rq').style.display = name === 'reports' ? 'none' : '';
+  document.getElementById('originsInfo').style.display = name === 'reports' ? 'none' : '';
+  if (name === 'routes') renderRoutes();
+  else if (name === 'origins') renderOrigins();
+  else { renderResults(); renderResult(); }
+}
+
+
+function renderResults() {
+  var box = document.getElementById('resultTree');
+  if (!box) return;
+  var count = document.getElementById('resCount');
+  if (!RTREE) { box.innerHTML = '<div class="empty-tree">loading…</div>'; if (count) count.textContent = ''; return; }
+  var sig = JSON.stringify([RTREE, RSEL]);
+  if (sig === SIG.tree) return;
+  SIG.tree = sig;
+  if (RTREE.error) { box.innerHTML = '<div class="empty-tree">' + esc(RTREE.error) + '</div>' + labSection(); if (count) count.textContent = ''; return; }
+  var open = {};
+  box.querySelectorAll('details[data-key]').forEach(function (d) { open[d.dataset.key] = d.open; });
+  var keepScroll = box.scrollTop;
+  function isOpen(key, def) { return open[key] === undefined ? def : open[key]; }
+  var total = 0;
+  var html = '';
+  (RTREE.hosts || []).forEach(function (h) {
+    total += h.confirmed || 0;
+    var key = 'h:' + h.host;
+    html += '<details data-key="' + esc(key) + '"' + (isOpen(key, true) ? ' open' : '') + '>' +
+      '<summary><span class="hname">' + esc(h.host) + '</span>' +
+      (h.confirmed ? '<span class="count ok">' + h.confirmed + '</span>' : '') +
+      '</summary>' +
+      resultFileRow(h.summary, 'summary') +
+      ((h.routes && h.routes.length)
+        ? '<details data-key="r:' + esc(h.host) + '"' + (isOpen('r:' + h.host, true) ? ' open' : '') + '>' +
+          '<summary>routes <span class="count">' + h.routes.length + '</span></summary>' +
+          h.routes.map(function (f) { return resultFileRow(f); }).join('') +
+          '</details>'
+        : '') +
+      '</details>';
+  });
+  box.innerHTML = (html || '<div class="empty-tree">No confirmed reports yet.</div>') + labSection(isOpen);
+  box.scrollTop = keepScroll;
+  if (count) count.textContent = total ? total + ' confirmed' : '';
+}
+
+function loadResults() {
+  fetch('/api/results/tree', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (t) {
+    RTREE = t;
+    SIG.tree = '';
+    SIG.origins = '';
+    SIG.routes = '';
+    if (VIEW.kind === 'results') {
+      if (RSUB === 'routes') renderRoutes();
+      else if (RSUB === 'origins') renderOrigins();
+      else renderResults();
+    }
+  }).catch(function () {});
+}
+
+function renderResult() {
+  var crumb = document.getElementById('resCrumb');
+  var body = document.getElementById('resultBody');
+  var actions = document.getElementById('repActions');
+  if (!RSEL) {
+    crumb.textContent = 'Select a report';
+    actions.innerHTML = '';
+    body.innerHTML = '<div class="empty">Select a report from the tree on the left.<br>Confirmed live flows are written to <code>reports/&lt;host&gt;/</code> automatically.</div>';
+    return;
+  }
+  crumb.innerHTML = 'reports / <span class="mono">' + esc(RSEL) + '</span>';
+  if (RLOAD) { body.innerHTML = '<div class="empty">loading…</div>'; return; }
+  if (REDIT) {
+    actions.innerHTML = '<button data-ract="save" class="primary">save</button><button data-ract="cancel" class="ghost">cancel</button>';
+    body.innerHTML = '<div class="rep-edit"><textarea id="resultEditor" spellcheck="false"></textarea>' +
+      '<div class="muted" style="margin-top:6px">Save writes this file to disk and removes the auto marker so later scans do not overwrite it.</div></div>';
+    var ta = document.getElementById('resultEditor');
+    if (ta) { ta.value = RTEXT || ''; ta.focus(); }
+    return;
+  }
+  actions.innerHTML = '<button data-ract="edit" class="ghost">edit</button>' +
+    '<button data-ract="copy" class="ghost">copy</button>' +
+    '<button data-ract="duplicate" class="ghost">duplicate</button>' +
+    '<a class="btnlink" href="/api/results/file?raw=1&file=' + encodeURIComponent(RSEL) + '" target="_blank" rel="noreferrer">raw</a>' +
+    '<button data-ract="delete" class="danger-ghost">delete</button>';
+  body.innerHTML = RTEXT ? mdToHtml(RTEXT) : '<div class="empty">empty report</div>';
+}
+
+function openResult(file, edit) {
+  if (REDIT && RSEL && !confirm('Discard unsaved changes in ' + RSEL + '?')) return;
+  RSEL = file;
+  RTEXT = '';
+  REDIT = !!edit;
+  RLOAD = true;
+  SIG.tree = '';
+  RSUB = 'reports';
+  setView({ kind: 'results' });
+  fetch('/api/results/file?file=' + encodeURIComponent(file), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'not found');
+    RTEXT = String(j.text || '');
+    RLOAD = false;
+    renderResult();
+  }).catch(function () {
+    RLOAD = false;
+    RTEXT = '';
+    renderResult();
+  });
+}
+
+function onResultAction(e) {
+  var btn = e.target.closest ? e.target.closest('button[data-ract]') : null;
+  if (!btn) return;
+  var act = btn.getAttribute('data-ract');
+  if (act === 'edit') { REDIT = true; renderResult(); return; }
+  if (act === 'cancel') { REDIT = false; renderResult(); return; }
+  if (act === 'save') {
+    var ta = document.getElementById('resultEditor');
+    if (!ta) return;
+    btn.disabled = true;
+    fetch('/api/results/save', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ file: RSEL, text: ta.value })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      btn.disabled = false;
+      if (!j.ok) { alert('save failed: ' + (j.error || 'unknown')); return; }
+      RTEXT = ta.value.replace(/^<!-- msg-hunter:auto -->\r?\n?/, '');
+      REDIT = false;
+      SIG.tree = '';
+      renderResult();
+      loadResults();
+    }).catch(function () { btn.disabled = false; });
+    return;
+  }
+  if (act === 'copy') {
+    copyText(RTEXT, 'Copied report');
+    return;
+  }
+  if (act === 'duplicate') {
+    fetch('/api/results/copy', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ file: RSEL })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { alert('copy failed: ' + (j.error || 'unknown')); return; }
+      loadResults();
+      openResult(j.file);
+    }).catch(function () {});
+    return;
+  }
+  if (act === 'delete') {
+    if (!confirm('Delete ' + RSEL + ' from disk?\n\nThis cannot be undone.')) return;
+    btn.disabled = true;
+    fetch('/api/results/delete', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ file: RSEL })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      btn.disabled = false;
+      if (!j.ok) { alert('delete failed: ' + (j.error || 'unknown')); return; }
+      RSEL = '';
+      RTEXT = '';
+      REDIT = false;
+      loadResults();
+      renderResults();
+      renderResult();
+    }).catch(function () { btn.disabled = false; });
+  }
+}
+
+/* ---------- standalone tests / report views ---------- */
+function renderOther() {
+  if (VIEW.kind === 'results') { renderResult(); return; }
+  var crumb = document.getElementById('otherCrumb');
+  var body = document.getElementById('otherBody');
+  var actions = document.getElementById('otherActions');
+  if (VIEW.kind === 'tests') {
+    var which = VIEW.which;
+    actions.innerHTML = '<button class="btn-sm ghost" data-act="copy-tests">copy results</button>';
+    crumb.textContent = which === 'controlled' ? 'Controlled tests (14)' : 'Minified eval (15)';
+    if (!DATA) { body.innerHTML = '<div class="empty">loading…</div>'; loadData(); return; }
+    if (which === 'controlled') {
+      var c = DATA.controlled || { results: [] };
+      body.innerHTML = '<h3>' + c.results.filter(function (r) { return r.pass; }).length + '/' + c.results.length + ' pass</h3>' +
+        table(['file', 'title', 'verdict', 'msgs', 'findings', 'problems'], c.results, function (r) {
+          return [esc(r.file || ''), esc(r.title || ''), r.pass ? badge('PASS', 'b-ok') : badge('FAIL', 'b-bad'), esc(r.messages),
+            '<details data-dk="T:' + esc(r.file) + '"><summary>' + ((r.findings || []).length) + '</summary><pre class="raw">' + esc(JSON.stringify(r.findings || [], null, 2)) + '</pre></details>',
+            (r.problems && r.problems.length) ? esc(r.problems.join('; ')) : '—'];
+        });
+    } else {
+      var m = DATA.minified || { results: [] };
+      body.innerHTML = '<h3>TP ' + (m.tp || 0) + ' · TN ' + (m.tn || 0) + ' · FP ' + (m.fp || 0) + ' · FN ' + (m.fn || 0) + '</h3>' +
+        table(['case', 'ideal', 'actual', 'verdict', 'ms', 'guards', 'note'], m.results, function (r) {
+          return [esc(r.id || ''), r.ideal ? 'vuln' : 'safe', r.actual ? 'reported' : 'quiet', badge(r.verdict || '?', 'b-' + (r.verdict || 'none')), esc(r.ms), esc((r.guards || []).join(', ')), esc(r.note || '')];
+        });
+    }
+    applyOpenDetails(body);
+    return;
+  }
+  var name = VIEW.name;
+  var dir = VIEW.dir || '';
+  var cacheKey = (dir ? dir + '/' : '') + name;
+  actions.innerHTML = '<button class="btn-sm ghost" data-act="copy-other">copy markdown</button>';
+  crumb.textContent = cacheKey;
+  if (reportCache[cacheKey] == null) {
+    body.innerHTML = '<div class="empty">loading…</div>';
+    var url = '/api/report?name=' + encodeURIComponent(name) + (dir ? '&dir=' + encodeURIComponent(dir) : '');
+    fetch(url).then(function (r) { return r.text(); }).then(function (txt) {
+      reportCache[cacheKey] = txt;
+      if (VIEW.kind === 'report' && VIEW.name === name && (VIEW.dir || '') === dir) body.innerHTML = mdToHtml(txt);
+    });
+    return;
+  }
+  body.innerHTML = mdToHtml(reportCache[cacheKey]);
+}
+
+function loadData() {
+  fetch('/api/data').then(function (r) { return r.json(); }).then(function (d) {
+    DATA = d;
+    if (VIEW.kind === 'tests') renderOther();
+  }).catch(function () {});
+}
+
+/* ---------- database vault ---------- */
+var DB = { data: null, q: '', host: '', status: '', open: {}, sig: '', busy: false, timer: null };
+
+function dbAgo(iso) {
+  if (!iso) return 'never';
+  var t = Date.parse(iso);
+  if (!isFinite(t)) return '—';
+  var s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 45) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + 'm ago';
+  if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+  if (s < 2592000) return Math.floor(s / 86400) + 'd ago';
+  return new Date(t).toISOString().slice(0, 10);
+}
+function dbStatusBadge(n) {
+  if (n === 1) return badge('sent', 'b-ok');
+  if (n === 2) return badge('failed', 'b-bad');
+  if (n === 3) return badge('off', 'b-warn');
+  return badge('pending', 'b-warn');
+}
+function dbPathOf(u) {
+  try {
+    var x = new URL(String(u));
+    return x.pathname + (x.search || '') + (x.hash || '');
+  } catch (e) { return String(u || ''); }
+}
+function dbHostOf(u) {
+  try { return new URL(String(u)).host; } catch (e) { return 'unknown'; }
+}
+function dbRowHtml(f) {
+  var open = !!DB.open[f.id];
+  var h = '<div class="db-row' + (open ? ' open' : '') + '" data-dbid="' + f.id + '">';
+  h += '<div class="db-row-main" data-dbact="toggle" data-id="' + f.id + '">';
+  h += '<div class="db-id">' + esc(f.code) + '</div>';
+  h += '<div class="db-route"><div class="db-host" title="' + esc(f.origin) + '">' + esc(f.host || dbHostOf(f.route)) + '</div>' +
+    '<div class="db-path" title="' + esc(f.route) + '">' + esc(dbPathOf(f.route) || '/') + '</div></div>';
+  h += '<div class="db-flow"><div class="pair"><code title="' + esc(f.source) + '">' + esc(f.source || '—') + '</code>' +
+    '<span class="arrow">→</span><code title="' + esc(f.sink) + '">' + esc(f.sink || '—') + '</code></div>' +
+    '<div class="sub">' + esc(f.probeType || 'message') + ' · ' + esc(f.probeChannel || 'external') +
+    (f.guardStrength ? ' · guard ' + esc(f.guardStrength) : '') + ' · seen ' + f.seenCount + '×' + '</div></div>';
+  h += '<div class="db-meta">' + dbStatusBadge(f.notified) +
+    badge(f.payloadMode === 'raw' ? 'raw' : 'json', 'b-medium') + '</div>';
+  h += '<div class="db-actions">' +
+    '<button class="btn-sm ghost" data-dbact="copy-url" data-id="' + f.id + '">URL</button>' +
+    '<button class="btn-sm ghost" data-dbact="copy-payload" data-id="' + f.id + '">Payload</button>' +
+    '<button class="btn-sm ghost" data-dbact="notify" data-id="' + f.id + '">Notify</button>' +
+    '<button class="btn-sm danger-ghost" data-dbact="delete" data-id="' + f.id + '">Delete</button>' +
+    '</div></div>';
+  if (open) {
+    h += '<div class="db-detail">' +
+      '<div><span class="lbl">Full URL</span><div class="db-url">' + esc(f.route) + '</div></div>' +
+      '<div class="db-code"><div class="head"><span>payload</span>' +
+      '<button class="btn-sm ghost" data-dbact="copy-payload" data-id="' + f.id + '">copy</button></div>' +
+      '<pre>' + esc(f.payload) + '</pre></div>' +
+      '<div class="db-detail-grid">' +
+      '<div class="db-deet">Source<br><b>' + esc(f.source || '—') + '</b></div>' +
+      '<div class="db-deet">Sink<br><b>' + esc(f.sink || '—') + '</b></div>' +
+      '<div class="db-deet">Probe<br><b>' + esc(f.probeType || '—') + ' · ' + esc(f.probeChannel || '—') + '</b></div>' +
+      '<div class="db-deet">Guard<br><b>' + esc(f.guardStrength || 'none') + (f.guardEvidence ? ' — ' + esc(f.guardEvidence) : '') + '</b></div>' +
+      '<div class="db-deet">First seen<br><b>' + esc(f.firstSeen) + '</b></div>' +
+      '<div class="db-deet">Last seen<br><b>' + esc(f.lastSeen) + ' (' + esc(dbAgo(f.lastSeen)) + ')</b></div>' +
+      '</div></div>';
+  }
+  return h + '</div>';
+}
+function renderDb() {
+  var d = DB.data;
+  if (!d) return;
+  var st = d.stats || {};
+  var discord = d.discord || {};
+  var pill = document.getElementById('dbDiscordPill');
+  if (discord.ready) { pill.className = 'db-pill ok'; pill.textContent = 'Discord live'; }
+  else if (discord.enabled && !discord.configured) { pill.className = 'db-pill bad'; pill.textContent = 'No webhook'; }
+  else { pill.className = 'db-pill warn'; pill.textContent = 'Discord off'; }
+  var pathPill = document.getElementById('dbPathPill');
+  pathPill.textContent = 'SQLite · ' + (st.total || 0) + ' rows';
+  pathPill.title = (d.database && d.database.path) || '';
+
+  document.getElementById('dbStats').innerHTML =
+    '<div class="db-stat"><b>' + (st.total || 0) + '</b><span>Confirmed</span><i>' + (st.today || 0) + ' added today · ' + (st.origins || 0) + ' origins</i></div>' +
+    '<div class="db-stat violet"><b>' + (st.routes || 0) + '</b><span>Routes</span><i>' + ((d.hosts || []).length) + ' hosts tracked</i></div>' +
+    '<div class="db-stat green"><b>' + (st.sent || 0) + '</b><span>Discord sent</span><i>' + (st.pending || 0) + ' pending · ' + (st.failed || 0) + ' failed</i></div>' +
+    '<div class="db-stat amber"><b>' + (st.lastSeen ? esc(dbAgo(st.lastSeen)) : '—') + '</b><span>Last finding</span><i>' + (st.pending ? 'waiting for delivery' : 'vault up to date') + '</i></div>';
+
+  var hostSel = document.getElementById('dbHost');
+  var hostVal = DB.host;
+  var opts = '<option value="">All hosts</option>';
+  (d.hosts || []).forEach(function (h) {
+    opts += '<option value="' + esc(h.host) + '">' + esc(h.host) + ' (' + h.total + ')</option>';
+  });
+  hostSel.innerHTML = opts;
+  hostSel.value = hostVal;
+
+  var rows = d.findings || [];
+  document.getElementById('dbList').innerHTML = rows.length
+    ? rows.map(dbRowHtml).join('')
+    : '<div class="db-empty"><b>' + (st.total ? 'No findings match the filters' : 'The vault is empty') + '</b>' +
+      (st.total ? 'Clear the search or host filter to see all stored findings.' : 'Confirmed flows land here automatically. Browse with the debug browser and run a probe on a page with a message handler.') + '</div>';
+  document.getElementById('dbInfo').textContent = 'Showing ' + rows.length + ' of ' + (d.total == null ? rows.length : d.total) +
+    (d.filtered !== rows.length ? ' (filtered ' + d.filtered + ')' : '') + ' · updated ' + new Date().toLocaleTimeString();
+}
+function loadDb(force) {
+  if (VIEW.kind !== 'database' && !force) return Promise.resolve();
+  var qs = '?q=' + encodeURIComponent(DB.q) + '&host=' + encodeURIComponent(DB.host) + '&status=' + encodeURIComponent(DB.status) + '&limit=500';
+  return fetch('/api/db/findings' + qs).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || !d.ok) throw new Error((d && d.error) || 'database unavailable');
+    var sig = JSON.stringify([d.stats, d.hosts, d.findings]);
+    DB.data = d;
+    if (sig === DB.sig && !force) return;
+    DB.sig = sig;
+    renderDb();
+  }).catch(function (e) {
+    if (VIEW.kind !== 'database') return;
+    document.getElementById('dbList').innerHTML = '<div class="db-empty"><b>Database unavailable</b>' + esc(e.message || 'request failed') + '</div>';
+    document.getElementById('dbInfo').textContent = 'offline';
+  });
+}
+function dbFind(id) {
+  var rows = (DB.data && DB.data.findings) || [];
+  for (var i = 0; i < rows.length; i++) if (String(rows[i].id) === String(id)) return rows[i];
+  return null;
+}
+function dbAct(btn) {
+  var act = btn.getAttribute('data-dbact');
+  var id = btn.getAttribute('data-id');
+  var f = dbFind(id);
+  if (act === 'toggle') {
+    if (DB.open[id]) delete DB.open[id]; else DB.open[id] = 1;
+    renderDb();
+    return;
+  }
+  if (!f) return;
+  if (act === 'copy-url') {
+    copyText(f.route, 'Copied full URL');
+  } else if (act === 'copy-payload') {
+    copyText(f.payload, 'Copied payload');
+  } else if (act === 'notify') {
+    btn.disabled = true;
+    fetch('/api/db/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: f.id }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.ok) toast('Discord notified ' + f.code);
+        else toast('Discord failed: ' + (r.error || 'unknown'), true);
+        DB.sig = '';
+        return loadDb(true);
+      }).catch(function (e) { toast('Notify failed: ' + e.message, true); btn.disabled = false; });
+  } else if (act === 'delete') {
+    if (!confirm('Delete ' + f.code + ' from the vault?\nThe deleted observation stays tombstoned; a future re-scan can add it again.')) return;
+    fetch('/api/db/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: f.id }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (r.ok) toast('Deleted ' + f.code); else toast('Delete failed: ' + (r.error || 'unknown'), true);
+        delete DB.open[id];
+        DB.sig = '';
+        return loadDb(true);
+      }).catch(function (e) { toast('Delete failed: ' + e.message, true); });
+  }
+}
+document.getElementById('dbList').onclick = function (e) {
+  var b = e.target.closest ? e.target.closest('[data-dbact]') : null;
+  if (b) dbAct(b);
+};
+document.getElementById('dbRefresh').onclick = function () { DB.sig = ''; loadDb(true); };
+document.getElementById('dbExport').onclick = function () { window.location.href = '/api/db/export'; };
+document.getElementById('dbHost').onchange = function (e) { DB.host = e.target.value || ''; DB.sig = ''; loadDb(true); };
+document.getElementById('dbStatus').onchange = function (e) { DB.status = e.target.value || ''; DB.sig = ''; loadDb(true); };
+document.getElementById('dbQ').oninput = function (e) {
+  DB.q = (e.target.value || '').trim();
+  clearTimeout(DB.timer);
+  DB.timer = setTimeout(function () { DB.sig = ''; loadDb(true); }, 220);
+};
+
+/* ---------- delegated UI events ---------- */
+function applyOpenDetails(root) {
+  (root || document).querySelectorAll('details[data-dk]').forEach(function (d) {
+    var k = d.getAttribute('data-dk');
+    if (OPENK[k]) d.open = true;
+  });
+}
+
+function handleAction(btn) {
+  var act = btn.getAttribute('data-act');
+  if (act === 'open-route' || act === 'edit-route') {
+    var route = btn.getAttribute('data-route');
+    var file = reportForRoute(route);
+    if (!file) { toast('No saved report for this route yet', true); return; }
+    openResult(file, act === 'edit-route');
+    return;
+  }
+  if (act === 'copy-route') {
+    var rkey = routeKeyFull(btn.getAttribute('data-route'));
+    var rows = allFindings().filter(function (x) { return routeKeyFull(x.route) === rkey; });
+    var text = rows.map(function (x) {
+      return '// ' + (x.id || '') + ' ' + (x.source || '') + ' -> ' + (x.sink || '') + '\n' + pocSnippet(x);
+    }).join('\n\n');
+    copyText(text, 'Copied ' + rows.length + ' route payload' + (rows.length === 1 ? '' : 's'));
+    return;
+  }
+  if (act === 'open-host' || act === 'edit-host') {
+    var hfile = reportForHost(btn.getAttribute('data-origin'));
+    if (!hfile) { toast('No host summary report yet', true); return; }
+    openResult(hfile, act === 'edit-host');
+    return;
+  }
+  if (act === 'copy-origin') {
+    var org = btn.getAttribute('data-origin');
+    var arr = allFindings().filter(function (x) { return originOf(x.route) === org; });
+    var txt = arr.map(function (x) {
+      return '// ' + (x.id || '') + ' ' + (x.source || '') + ' -> ' + (x.sink || '') + '\n' + pocSnippet(x);
+    }).join('\n\n');
+    copyText(txt, 'Copied ' + arr.length + ' payloads');
+    return;
+  }
+  var f = findFinding(btn.getAttribute('data-fid'));
+  if (act === 'expand') {
+    var id = btn.getAttribute('data-fid');
+    if (EXPANDED[id]) delete EXPANDED[id]; else EXPANDED[id] = true;
+    SIG.body = '';
+    renderBody(currentTab(), true);
+    return;
+  }
+  if (act === 'report') {
+    if (!f) return;
+    var owner = tabOfFinding(f.id);
+    if (owner && owner.id !== SEL) {
+      SEL = owner.id;
+      FILTER = '';
+      document.getElementById('q').value = '';
+      SIG.side = '';
+      SIG.head = '';
+    }
+    FOCUS_FID = String(f.id || '');
+    setTab('report');
+    return;
+  }
+  if (act === 'copy') {
+    if (!f) return;
+    copyText(pocSnippet(f));
+    return;
+  }
+  if (act === 'open-result') {
+    if (!f) return;
+    var file = reportForFinding(f);
+    if (!file) { toast('No saved report for this route yet', true); setView({ kind: 'results' }); loadResults(); return; }
+    openResult(file);
+    return;
+  }
+  if (act === 'copy-msg') {
+    var t = currentTab();
+    var mid = btn.getAttribute('data-msg');
+    var rows = (t && t.messages) || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) === String(mid)) {
+        var txt = rows[i].preview || JSON.stringify(rows[i].leaves || []);
+        copyText(txt, 'Copied message');
+        return;
+      }
+    }
+  }
+}
+
+function reportForFinding(f) {
+  var key = routeKeyFull(f.route);
+  var hosts = (RTREE && RTREE.hosts) || [];
+  for (var i = 0; i < hosts.length; i++) {
+    var rs = hosts[i].routes || [];
+    for (var j = 0; j < rs.length; j++) {
+      if (routeKeyFull(rs[j].route) === key) return rs[j].file;
+    }
+  }
+  return '';
+}
+
+function setTab(name) {
+  TAB = name;
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-tab') === name);
+  });
+  if (VIEW.kind !== 'live') setView({ kind: 'live' });
+  else { SIG.body = ''; renderLive(true); }
+}
+
+document.getElementById('tabList').onclick = function (e) {
+  var el = e.target.closest ? e.target.closest('.side-item') : null;
+  if (!el) return;
+  SEL = el.getAttribute('data-id');
+  FILTER = '';
+  document.getElementById('q').value = '';
+  SIG.side = '';
+  if (VIEW.kind !== 'live') setView({ kind: 'live' });
+  else renderLive(true);
+};
+document.querySelectorAll('.side-links button').forEach(function (b) {
+  b.onclick = function () {
+    var open = b.getAttribute('data-open');
+    if (open.indexOf('tests:') === 0) { DATA = null; setView({ kind: 'tests', which: open.slice(6) }); loadData(); }
+    else if (open.indexOf('lab:') === 0) setView({ kind: 'report', dir: 'labs', name: open.slice(4) });
+    else setView({ kind: 'report', name: open.slice(7) });
+  };
+});
+document.getElementById('resultTree').onclick = function (e) {
+  var el = e.target.closest ? e.target.closest('.rfile') : null;
+  if (!el) return;
+  openResult(el.getAttribute('data-file'));
+};
+document.getElementById('reloadResults').onclick = function () { SIG.tree = ''; loadResults(); renderResults(); };
+document.getElementById('resultsTabs').onclick = function (e) {
+  var b = e.target.closest ? e.target.closest('button[data-rsub]') : null;
+  if (!b) return;
+  setRSub(b.getAttribute('data-rsub'));
+};
+document.getElementById('rq').oninput = function (e) {
+  RQFILTER = (e.target.value || '').trim().toLowerCase();
+  SIG.routes = '';
+  SIG.origins = '';
+  renderRoutes();
+  renderOrigins();
+};
+document.getElementById('repActions').onclick = onResultAction;
+document.getElementById('backBtn').onclick = function () {
+  if (VIEW.kind === 'result' && REDIT && !confirm('Discard unsaved changes?')) return;
+  setView({ kind: 'results' });
+  loadResults();
+};
+document.getElementById('otherActions').onclick = function (e) {
+  var b = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (!b) return;
+  var act = b.getAttribute('data-act');
+  if (act === 'copy-tests') {
+    var key = VIEW.which;
+    copyText(JSON.stringify((DATA && DATA[key]) || {}, null, 2), 'Copied results');
+  } else if (act === 'copy-other') {
+    var k = (VIEW.dir ? VIEW.dir + '/' : '') + VIEW.name;
+    copyText(reportCache[k] || '', 'Copied report');
+  }
+};
+document.getElementById('viewswitch').onclick = function (e) {
+  var b = e.target.closest ? e.target.closest('button[data-view]') : null;
+  if (!b) return;
+  var v = b.getAttribute('data-view');
+  if (v === 'results') { if (!RSUB) RSUB = 'routes'; SIG.routes = ''; SIG.origins = ''; setView({ kind: 'results' }); loadResults(); }
+  else if (v === 'database') { DB.sig = ''; setView({ kind: 'database' }); }
+  else { setView({ kind: 'live' }); }
+};
+document.getElementById('tabs').onclick = function (e) {
+  var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+  if (!b) return;
+  setTab(b.getAttribute('data-tab'));
+};
+document.getElementById('q').oninput = function (e) {
+  FILTER = (e.target.value || '').trim().toLowerCase();
+  SIG.body = '';
+  renderBody(currentTab(), true);
+};
+document.getElementById('refresh').onclick = function () {
+  if (VIEW.kind === 'database') { DB.sig = ''; loadDb(true); return; }
+  poll();
+};
+document.getElementById('reloadTab').onclick = function () {
+  if (!SEL) return;
+  fetch('/api/live/reload', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: SEL }) }).then(poll);
+};
+document.getElementById('probeTab').onclick = function () {
+  if (!SEL) return;
+  fetch('/api/live/probe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: SEL }) }).then(function () { poll(); });
+};
+document.getElementById('clearTab').onclick = function () {
+  if (!SEL) return;
+  fetch('/api/live/clear', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: SEL }) }).then(poll);
+};
+document.addEventListener('click', function (e) {
+  var copyEl = e.target.closest ? e.target.closest('[data-copy]') : null;
+  if (copyEl) {
+    copyText(copyEl.getAttribute('data-copy') || '', copyEl.getAttribute('data-copylabel') || undefined);
+    return;
+  }
+  var actBtn = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (actBtn) { handleAction(actBtn); return; }
+  var el = e.target.closest ? e.target.closest('.ell') : null;
+  if (el) el.classList.toggle('open');
+});
+document.addEventListener('toggle', function (e) {
+  var d = e.target;
+  if (!d || !d.getAttribute || !d.getAttribute('data-dk')) return;
+  var k = d.getAttribute('data-dk');
+  if (d.open) OPENK[k] = true; else delete OPENK[k];
+}, true);
+
+function poll() {
+  return fetch('/api/live').then(function (r) { return r.json(); }).then(function (d) {
+    LIVE = d;
+    if (VIEW.kind === 'live') renderLive(false);
+    else {
+      headerStatus();
+      if (VIEW.kind === 'results' && RSUB === 'routes') renderRoutes();
+      else if (VIEW.kind === 'results' && RSUB === 'origins') renderOrigins();
+    }
+  }).catch(function () {
+    var st = document.getElementById('status');
+    st.className = 'status off';
+    st.textContent = 'panel server offline';
+  });
+}
+
+setInterval(function () {
+  if (document.getElementById('auto').checked && VIEW.kind === 'live') poll();
+}, 2000);
+setInterval(function () {
+  if (document.getElementById('auto').checked && VIEW.kind === 'database') loadDb(false);
+}, 3000);
+setInterval(function () {
+  if (document.getElementById('auto').checked) loadResults();
+}, 10000);
+setInterval(headerStatus, 2000);
+loadResults();
+poll();
+</script>
+</body>
+</html>

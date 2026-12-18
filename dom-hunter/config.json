@@ -1,0 +1,17 @@
+{
+  "bravePath": "/usr/bin/google-chrome-stable",
+  "profileDir": "/tmp/dom-hunter-profile",
+  "debugPort": 9334,
+  "panelPort": 8787,
+  "reportDir": "hunt-reports",
+  "autoScan": true,
+  "autoCanary": true,
+  "captureResponses": false,
+  "hookEval": true,
+  "execProbe": true,
+  "execMaxPerRoute": 4,
+  "execTimeoutMs": 2600,
+  "discordWebhookUrl": "",
+  "blockedOrigins": [],
+  "blockedParams": {}
+}

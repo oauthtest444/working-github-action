@@ -1,0 +1,15 @@
+{
+  "name": "msg-hunter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype: trace nested postMessage e.data fields to XSS/CSPT sinks and report unguarded flows.",
+  "main": "hunter.js",
+  "scripts": {
+    "test": "node run-tests.js",
+    "test:minified": "node run-minified-tests.js",
+    "scan": "node hunter.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  }
+}
